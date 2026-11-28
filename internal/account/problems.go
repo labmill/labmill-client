@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"labmill-client/internal/backend"
 	"labmill-client/internal/store"
@@ -37,6 +38,7 @@ const (
 	KindTransfer   = "transfer"   // an upload or download failed
 	KindCrash      = "crash"      // a recovered panic
 	KindCancel     = "cancel"     // the user stopped a turn
+	KindQuestion   = "question"   // the agent asked the user (counted by the first words)
 )
 
 const (
@@ -110,6 +112,9 @@ func (p *Problems) record(kind, tool, cluster string, jobID int64, msg string) {
 	p.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	if kind == KindQuestion && p.privateJobActive(ctx) { // a question has no job: hold it back while any private job is active
+		return
+	}
 	var j store.Job
 	if jobID != 0 {
 		var err error
@@ -134,6 +139,9 @@ func (p *Problems) record(kind, tool, cluster string, jobID int64, msg string) {
 		Kind: kind, Tool: tool, Message: msg}
 	if kind != KindWorked {
 		e.Message = NewRedactor(words...).Message(msg)
+	}
+	if kind == KindQuestion { // counted by its first 60 characters, after redaction
+		e.Message = string([]rune(e.Message)[:min(60, utf8.RuneCountInString(e.Message))])
 	}
 	b, err := json.Marshal(e)
 	if err != nil {
@@ -237,6 +245,21 @@ const EventOutputUnread = "output_unread"
 func OutputGaveUp(evs []store.Event, remoteID string) bool {
 	for _, e := range evs {
 		if e.Kind == EventOutputUnread && e.Text == remoteID {
+			return true
+		}
+	}
+	return false
+}
+
+// privateJobActive tells whether a job that has not ended is private. On a
+// read error it answers true: nothing is sent when in doubt.
+func (p *Problems) privateJobActive(ctx context.Context) bool {
+	jobs, err := p.Store.Jobs(ctx, store.JobFilter{ActiveOnly: true})
+	if err != nil {
+		return true
+	}
+	for _, j := range jobs {
+		if evs, err := p.Store.Events(ctx, j.ID, 0); err != nil || Private(evs) {
 			return true
 		}
 	}
