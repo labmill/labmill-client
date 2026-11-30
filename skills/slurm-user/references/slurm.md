@@ -211,7 +211,7 @@ env TZ=UTC sacct -n -P -j <jobid> --format=JobID,TotalCPU,MaxRSS   # finished: w
   failed ("K unknown (STATE)"), and look at the log. Without an End time,
   treat it as waiting.
 - What a finished job used: `ElapsedRaw` is the run time in seconds and
-  `gres/gpu=N` in `AllocTRES` the GPUs it had. In the second query the line
+  `gres/gpu=N` in `AllocTRES` the GPUs it had, `Partition` where it ran. In the second query the line
   `<jobid>` has the total CPU time of all steps (`[D-]HH:MM:SS` or
   `MM:SS.mmm`), and the largest `MaxRSS` of the `<jobid>.<step>` lines is
   the peak memory of one task.

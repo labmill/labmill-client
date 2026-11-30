@@ -652,7 +652,7 @@ func parseSqueueRow(line string) taskRow {
 	return r
 }
 
-// parseSacctRow parses "State|ExitCode|Start|End|NodeList[|JobID[|ElapsedRaw|AllocTRES]]". ok is
+// parseSacctRow parses "State|ExitCode|Start|End|NodeList[|JobID[|ElapsedRaw|AllocTRES[|Partition]]]". ok is
 // false if the line has no state.
 func (s *Slurm) parseSacctRow(line string) (taskRow, bool) {
 	f := strings.Split(line, "|")
