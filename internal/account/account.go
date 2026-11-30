@@ -71,6 +71,9 @@ var ErrRejected = errors.New("the Labmill account did not accept the token: make
 // The token is good: queued reports wait until the user verifies.
 var ErrUnverified = errors.New("the Labmill account is a guest account: verify your institution email in the Labmill account, then reports and events are sent (they stay queued)")
 
+// ErrUnknownCluster is why a report waits when the account has no system for the cluster (the report stays queued).
+var ErrUnknownCluster = errors.New("your cluster is new to Labmill")
+
 const reasonUnverified = "institution_email_unverified"
 
 // Path is account.json next to clusters.yaml.

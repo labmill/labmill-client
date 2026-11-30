@@ -328,7 +328,7 @@ func (u *Uploader) system(ctx context.Context, c *Client, cluster string) (strin
 		}
 	}
 	if len(match) != 1 {
-		return "", fmt.Errorf("the Labmill account doesn't know the cluster %s yet (%d matches)", cluster, len(match))
+		return "", fmt.Errorf("%w: %s (%d matches); its reports stay queued", ErrUnknownCluster, cluster, len(match))
 	}
 	u.remember(cluster, match[0])
 	return match[0], nil

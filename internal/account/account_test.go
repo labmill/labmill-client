@@ -477,7 +477,7 @@ func TestUnknownSystemWaits(t *testing.T) {
 	if n, _ := u.Pass(context.Background()); n != 0 {
 		t.Fatal("sent with an ambiguous system")
 	}
-	if _, waiting, _, lastErr, _ := Queue(context.Background(), st); waiting != 1 || !strings.Contains(lastErr, "doesn't know") {
+	if _, waiting, _, lastErr, _ := Queue(context.Background(), st); waiting != 1 || !strings.Contains(lastErr, "is new to Labmill") {
 		t.Errorf("waiting %d, %q", waiting, lastErr)
 	}
 }
