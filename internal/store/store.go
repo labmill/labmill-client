@@ -102,6 +102,7 @@ type Facts struct {
 	MaxRSSBytes int64     `json:"max_rss_bytes,omitempty"`
 	GPUs        int       `json:"gpus,omitempty"`
 	AllocTRES   string    `json:"alloc_tres,omitempty"` // Slurm AllocTRES, e.g. "cpu=8,mem=32G,node=1"
+	Partition   string    `json:"partition,omitempty"`  // the partition the job ran in
 }
 
 // ManifestEntry is one staged file.

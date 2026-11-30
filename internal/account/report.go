@@ -196,6 +196,10 @@ func BuildReport(j store.Job, evs []store.Event, ref string) (JobIn, bool) {
 		}
 		in.Software = modules(spec)
 	}
+	// The scheduler's own partition fills in when the script named none.
+	if f := j.Facts; in.Partition == "" && f.RemoteID == j.RemoteID && partitionRE.MatchString(f.Partition) {
+		in.Partition = f.Partition
+	}
 	// A private job sends no class. The exit code alone decides here; AddDetails refines it from the output.
 	if in.Shared == nil && in.FailureCategory == "" && in.State == "FAILED" {
 		in.FailureCategory = failclass.Of(failclass.Input{State: in.State, ExitCode: exitCode(j)})

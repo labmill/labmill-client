@@ -195,7 +195,7 @@ One status check, in this order:
 
 ```bash
 squeue -h -j <jobid> -o '%T|%r|%N|%i'          # still queued or running: state|reason|node|id
-env TZ=UTC sacct -n -P -X -j <jobid> --format=State,ExitCode,Start,End,NodeList,JobID,ElapsedRaw,AllocTRES   # finished
+env TZ=UTC sacct -n -P -X -j <jobid> --format=State,ExitCode,Start,End,NodeList,JobID,ElapsedRaw,AllocTRES,Partition   # finished
 env TZ=UTC sacct -n -P -j <jobid> --format=JobID,TotalCPU,MaxRSS   # finished: what it used
 ```
 

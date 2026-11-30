@@ -76,7 +76,7 @@ func TestFullReportIsRedacted(t *testing.T) {
 	}
 	st.UpdateJob(context.Background(), id, func(j *store.Job) error {
 		j.Facts = store.Facts{RemoteID: "4242", ExitCode: 1, ElapsedSec: 100, CPUSec: 200, MaxRSSBytes: 3 << 30,
-			AllocTRES: "billing=8,cpu=8,gres/gpu:a100=1,gres/gpu=1,mem=32G,node=1"}
+			AllocTRES: "billing=8,cpu=8,gres/gpu:a100=1,gres/gpu=1,mem=32G,node=1", Partition: "gpu-long"}
 		return nil
 	})
 	if n, err := uploader(st, p).Pass(context.Background()); err != nil || n != 1 {
@@ -99,6 +99,9 @@ func TestFullReportIsRedacted(t *testing.T) {
 	json.Unmarshal(got.Usage, &usage)
 	if alloc["cpus"] != 8.0 || alloc["mem_mb"] != 32768.0 || alloc["gpus"] != 1.0 || alloc["gpu_type"] != "a100" || alloc["nodes"] != 1.0 {
 		t.Errorf("alloc = %v", alloc)
+	}
+	if got.Partition != "gpu" { // the script names it
+		t.Errorf("partition = %q", got.Partition)
 	}
 	if usage["cpu_eff"] != 0.25 || usage["max_rss_mb"] != 3072.0 || usage["source"] != "sacct" {
 		t.Errorf("usage = %v", usage)
