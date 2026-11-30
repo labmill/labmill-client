@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -290,6 +291,9 @@ func (u *Uploader) send(ctx context.Context, c *Client, up store.Upload) error {
 		if ref.Name == "" {
 			ref.Name = up.Cluster
 		}
+		if !registrableHost(ref.Host) {
+			return err // no usable login host: the report stays queued
+		}
 		rep.HPCSystemID, rep.System = "", &SystemIn{Host: ref.Host, Name: ref.Name}
 		return c.SendJob(ctx, rep)
 	} else if err != nil {
@@ -437,4 +441,11 @@ func (u *Uploader) sendEvents(ctx context.Context, c *Client, full bool) error {
 		return derr
 	}
 	return err
+}
+
+// registrableHost tells whether h can name a new system: a dotted host name,
+// not an IP literal and not a localhost name.
+func registrableHost(h string) bool {
+	h = strings.ToLower(strings.TrimSpace(h))
+	return h != "" && strings.Contains(h, ".") && !strings.HasSuffix(h, ".localhost") && net.ParseIP(h) == nil
 }

@@ -57,7 +57,7 @@ The token is kept on this computer only, in `account.json` next to `clusters.yam
 
 Labmill keeps the records and the problem reports in its job database on your computer and sends them when it can reach your account again. It tries again after 1 minute, then after longer pauses, up to 6 hours. Sending never stops your work. The same job is never stored twice in your account, also when two Labmill windows are open. At most 2,000 problem reports wait; newer ones are not kept.
 
-If your account does not know a cluster yet, its records wait and Labmill tries again later. If the account refuses the token (for example, you revoked it), the records wait until you connect with a new token.
+If your account does not know a cluster yet, Labmill says "your cluster is new to Labmill" and sends the cluster name and its login host name once, to register it (also for a private job; a login host without a dot, an IP address or a localhost name is never sent, and the records wait). The account may refuse it (a guest account, or more than 5 new clusters). If the account refuses the token (for example, you revoked it), the records wait until you connect with a new token.
 
 ## Disconnect
 
