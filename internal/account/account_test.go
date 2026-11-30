@@ -477,7 +477,7 @@ func TestUnknownSystemWaits(t *testing.T) {
 	if n, _ := u.Pass(context.Background()); n != 0 {
 		t.Fatal("sent with an ambiguous system")
 	}
-	if _, waiting, _, lastErr, _ := Queue(context.Background(), st); waiting != 1 || !strings.Contains(lastErr, "is new to Labmill") {
+	if _, waiting, _, lastErr, _ := Queue(context.Background(), st); waiting != 1 || !strings.Contains(lastErr, "systems named bigcluster") {
 		t.Errorf("waiting %d, %q", waiting, lastErr)
 	}
 }
@@ -697,5 +697,18 @@ func TestBuildReportFailureClass(t *testing.T) {
 	evs := append(out("9", "No such file or directory"), store.Event{Kind: EventPrivate})
 	if in, _ := BuildReport(failed(2), evs, "r"); in.FailureCategory != "" {
 		t.Errorf("private job category %q", in.FailureCategory)
+	}
+}
+
+// No system of the account matches the cluster: the error is ErrUnknownCluster.
+func TestUnknownClusterError(t *testing.T) {
+	f := &fakeAPI{contributes: &yes}
+	srv := httptest.NewServer(f.handler(t))
+	defer srv.Close()
+	u := &Uploader{Institution: func(string) string { return "Nowhere University" }}
+	c := &Client{URL: srv.URL, Token: "lmt_abcdefghijklmnopqrstuvwxyz012345", HTTP: srv.Client()}
+	_, err := u.system(context.Background(), c, "bigcluster")
+	if !errors.Is(err, ErrUnknownCluster) || !strings.Contains(err.Error(), "new to Labmill") {
+		t.Errorf("err = %v", err)
 	}
 }

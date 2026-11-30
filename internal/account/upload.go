@@ -327,8 +327,11 @@ func (u *Uploader) system(ctx context.Context, c *Client, cluster string) (strin
 			match = append(match, s.ID)
 		}
 	}
-	if len(match) != 1 {
-		return "", fmt.Errorf("%w: %s (%d matches); its reports stay queued", ErrUnknownCluster, cluster, len(match))
+	if len(match) == 0 {
+		return "", fmt.Errorf("%w: %s is not in your Labmill account yet; its reports stay queued", ErrUnknownCluster, cluster)
+	}
+	if len(match) > 1 {
+		return "", fmt.Errorf("the Labmill account has %d systems named %s; set the institution of the site so Labmill can pick one (reports stay queued)", len(match), cluster)
 	}
 	u.remember(cluster, match[0])
 	return match[0], nil
