@@ -446,6 +446,6 @@ func (u *Uploader) sendEvents(ctx context.Context, c *Client, full bool) error {
 // registrableHost tells whether h can name a new system: a dotted host name,
 // not an IP literal and not a localhost name.
 func registrableHost(h string) bool {
-	h = strings.ToLower(strings.TrimSpace(h))
-	return h != "" && strings.Contains(h, ".") && !strings.HasSuffix(h, ".localhost") && net.ParseIP(h) == nil
+	h = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(h)), ".")
+	return h != "" && strings.Contains(h, ".") && !strings.HasSuffix(h, ".localhost") && !strings.HasSuffix(h, ".local") && net.ParseIP(h) == nil
 }

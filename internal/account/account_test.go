@@ -738,7 +738,7 @@ func TestUnknownClusterError(t *testing.T) {
 }
 
 func TestRegistrableHost(t *testing.T) {
-	for h, want := range map[string]bool{"login.example.edu": true, "": false, "login": false, "127.0.0.1": false, "10.1.2.3": false, "a.localhost": false} {
+	for h, want := range map[string]bool{"login.example.edu": true, "": false, "login": false, "127.0.0.1": false, "10.1.2.3": false, "a.localhost": false, "localhost.": false, "node.local": false, "login.example.edu.": true} {
 		if registrableHost(h) != want {
 			t.Errorf("registrableHost(%q) = %v", h, !want)
 		}
