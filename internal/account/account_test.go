@@ -699,3 +699,27 @@ func TestBuildReportFailureClass(t *testing.T) {
 		t.Errorf("private job category %q", in.FailureCategory)
 	}
 }
+
+// A cluster that no system of the account matches is sent as a "system" ref
+// (host and name) without hpc_system_id, so the server creates a reported system.
+func TestUnknownClusterSendsSystemRef(t *testing.T) {
+	f := &fakeAPI{contributes: &yes}
+	srv := httptest.NewServer(f.handler(t))
+	defer srv.Close()
+	st := newStore(t)
+	p := link(t, srv.URL, time.Now().Add(-time.Minute))
+	addJob(t, st, store.StateCompleted, "")
+	u := &Uploader{Store: st, LinkPath: p, Institution: func(string) string { return "Nowhere University" },
+		Ref: func(c string) SystemRef { return SystemRef{Name: c, Host: "login.example.edu"} }}
+	if n, err := u.Pass(context.Background()); err != nil || n != 1 {
+		t.Fatalf("pass: %d, %v", n, err)
+	}
+	var j map[string]any
+	if err := json.Unmarshal([]byte(f.jobs[0]), &j); err != nil {
+		t.Fatal(err)
+	}
+	sys, _ := j["system"].(map[string]any)
+	if sys["host"] != "login.example.edu" || sys["name"] != "bigcluster" || j["hpc_system_id"] != "" {
+		t.Errorf("job = %v", j)
+	}
+}

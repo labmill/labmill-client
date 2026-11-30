@@ -42,6 +42,9 @@ type JobIn struct {
 	StdoutLines     []string        `json:"stdout_lines,omitempty"`
 	StderrLines     []string        `json:"stderr_lines,omitempty"`
 	Resubmissions   int             `json:"resubmissions,omitempty"` // automatic resubmissions of this job
+
+	// System names a cluster the account does not know (hpc_system_id empty): the server then creates a reported system.
+	System *SystemIn `json:"system,omitempty"`
 }
 
 // Software is one module the job loaded.
@@ -430,4 +433,10 @@ func outputText(evs []store.Event, remoteID string) string {
 		}
 	}
 	return ""
+}
+
+// SystemIn is the "system" object of POST /api/jobs: the cluster name and its login host.
+type SystemIn struct {
+	Host string `json:"host,omitempty"`
+	Name string `json:"name"`
 }

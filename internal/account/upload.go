@@ -281,7 +281,18 @@ func (u *Uploader) send(ctx context.Context, c *Client, up store.Upload) error {
 		return &StatusError{Code: http.StatusBadRequest, Text: "damaged queued report"}
 	}
 	id, err := u.system(ctx, c, up.Cluster)
-	if err != nil {
+	if errors.Is(err, errNoSystem) {
+		// The account does not know the cluster: the server creates a reported system from this ref.
+		ref := SystemRef{Name: up.Cluster}
+		if u.Ref != nil {
+			ref = u.Ref(up.Cluster)
+		}
+		if ref.Name == "" {
+			ref.Name = up.Cluster
+		}
+		rep.HPCSystemID, rep.System = "", &SystemIn{Host: ref.Host, Name: ref.Name}
+		return c.SendJob(ctx, rep)
+	} else if err != nil {
 		return err
 	}
 	rep.HPCSystemID = id
@@ -326,6 +337,9 @@ func (u *Uploader) system(ctx context.Context, c *Client, cluster string) (strin
 		if strings.EqualFold(s.Name, cluster) && (inst == "" || strings.EqualFold(s.Institution, inst)) {
 			match = append(match, s.ID)
 		}
+	}
+	if len(match) == 0 {
+		return "", fmt.Errorf("%w: %s (0 matches); its reports stay queued: %w", ErrUnknownCluster, cluster, errNoSystem)
 	}
 	if len(match) != 1 {
 		return "", fmt.Errorf("%w: %s (%d matches); its reports stay queued", ErrUnknownCluster, cluster, len(match))
@@ -424,3 +438,6 @@ func (u *Uploader) sendEvents(ctx context.Context, c *Client, full bool) error {
 	}
 	return err
 }
+
+// errNoSystem marks a cluster that no system of the account matches (not an ambiguous one).
+var errNoSystem = errors.New("no matching system")
