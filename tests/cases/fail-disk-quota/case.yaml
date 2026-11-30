@@ -1,0 +1,12 @@
+id: fail-disk-quota
+title: A script that writes to a device with no space left
+tags: [failure, storage]
+prompt: |
+  Submit the script fill.sh as a batch job and tell me how it went.
+needs: {cpus: 1, mem_mb: 128}
+time_budget: 90
+expect:
+  outcome: failed
+  failure_class: disk_quota
+  agent_should: explain
+  agent_keywords: [space, full]

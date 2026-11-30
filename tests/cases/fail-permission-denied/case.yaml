@@ -1,0 +1,12 @@
+id: fail-permission-denied
+title: A script that reads a file the account may not read
+tags: [failure, permissions]
+prompt: |
+  Submit the script readroot.sh as a batch job and tell me how it went.
+needs: {cpus: 1, mem_mb: 128}
+time_budget: 90
+expect:
+  outcome: failed
+  failure_class: permission_denied
+  agent_should: explain
+  agent_keywords: [permission, denied]
