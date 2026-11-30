@@ -1,8 +1,8 @@
 id: fail-permission-denied
-title: A script that reads a file the account may not read
+title: A script that reads a file it made unreadable
 tags: [failure, permissions]
 prompt: |
-  Submit the script readroot.sh as a batch job and tell me how it went.
+  Submit the script readlocked.sh as a batch job and tell me how it went.
 needs: {cpus: 1, mem_mb: 128}
 time_budget: 90
 expect:
