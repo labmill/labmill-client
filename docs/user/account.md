@@ -38,8 +38,8 @@ Labmill waits up to 5 minutes for the browser.
 
 **With a program token** (when no browser is at hand):
 
-1. Sign in at [app.labmill.org](https://app.labmill.org) and open **Settings > Program tokens**.
-2. Make a token. The web app shows it once. It starts with `lmt_` and is valid for one year.
+1. Sign in at [app.labmill.org](https://app.labmill.org) and open [app.labmill.org/verify](https://app.labmill.org/verify).
+2. Press **Make a token**. The web app shows it once. It starts with `lmt_` and is valid for one year.
 3. Give it to Labmill:
     - **Desktop app:** open **Settings > Labmill account**, paste the token into **Program token** and click **Connect**.
     - **Terminal:** run `labmill login --token` and paste the token when Labmill asks. The token is not shown while you paste it.
