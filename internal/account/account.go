@@ -114,7 +114,7 @@ func CheckURL(raw string) error {
 // CheckToken checks the form of a pasted token (not whether it is valid).
 func CheckToken(tok string) error {
 	if !strings.HasPrefix(tok, tokenPrefix) || len(tok) >= 100 || len(tok) < len(tokenPrefix)+16 {
-		return errors.New("that is not a Labmill program token (it starts with lmt_); copy it again from Settings > Program tokens at app.labmill.org")
+		return errors.New("that is not a Labmill program token (it starts with lmt_); make a new one at app.labmill.org/verify (press Make a token)")
 	}
 	for _, r := range tok {
 		if r <= ' ' || r > '~' {
