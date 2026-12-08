@@ -38,6 +38,7 @@ nav = [
     "dev/sites.md",
     "dev/knowledge-placement.md",
     "dev/ci.md",
+    "dev/staging-login-test.md",
   ] },
 ]
 

@@ -10,6 +10,7 @@
 - [Site profiles](sites.md): the `Site.yaml` and `Cluster.yaml` schema.
 - [Where knowledge lives](knowledge-placement.md): skills against site profiles.
 - [CI](ci.md): the GitHub Actions workflows.
+- [Staging login test](staging-login-test.md): the manual checklist for the account link.
 
 The design rules are in `CLAUDE.md` at the repository root.
 
