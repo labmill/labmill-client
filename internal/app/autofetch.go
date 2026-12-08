@@ -481,6 +481,7 @@ const resultsStayedText = "results stayed on the cluster"
 func (e *Env) recordResultsStayed(ctx context.Context, j store.Job, files int, bytes int64, logf func(string)) {
 	b, _ := json.Marshal(account.ResultsStayed{RemoteID: j.RemoteID, Files: files, Bytes: bytes})
 	if err := e.Store.AddEvent(ctx, j.ID, account.EventResultsStayed, string(b)); err != nil {
+		logf(fmt.Sprintf("job #%d: could not record results-stayed: %v", j.ID, err))
 		return
 	}
 	msg := fmt.Sprintf(resultsStayedText+" (%s, %s)", plural(files, "file", "files"), transfer.FormatBytes(bytes))

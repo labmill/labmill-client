@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"labmill-client/internal/account"
+	"labmill-client/internal/backend"
 	"labmill-client/internal/store"
 	"labmill-client/internal/transfer"
 )
@@ -222,7 +223,7 @@ func TestAutoFetchResultsStayed(t *testing.T) {
 	}
 }
 
-func TestResultsStayedMessageKeptByJobStatus(t *testing.T) {
+func TestRecordResultsStayedSkipsMovedRun(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateCompleted})
@@ -247,4 +248,19 @@ func mustJob(t *testing.T, h *harness, id int64) store.Job {
 		t.Fatal(err)
 	}
 	return j
+}
+
+// job_status of an ended job keeps the "results stayed" status line.
+func TestJobStatusKeepsResultsStayed(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", Backend: "slurm", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateCompleted})
+	h.env.recordResultsStayed(ctx, mustJob(t, h, id), 2, 100, func(string) {})
+	h.be.status = backend.Status{State: store.StateCompleted}
+	if _, err := h.run(t, "job_status", map[string]any{"job_id": id}); err != nil {
+		t.Fatal(err)
+	}
+	if m := mustJob(t, h, id).Message; !strings.HasPrefix(m, resultsStayedText) {
+		t.Errorf("message after job_status = %q", m)
+	}
 }

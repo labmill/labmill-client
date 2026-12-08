@@ -2098,6 +2098,9 @@ func (t *toolset) download(ctx context.Context, p fetchPlan) (written []string, 
 			// stays visible); the folder is recorded either way.
 			if !(p.auto && j.State == store.StateFailed) {
 				j.State = store.StateFetched
+				if strings.HasPrefix(j.Message, resultsStayedText) {
+					j.Message = "" // the results are on this computer now
+				}
 			}
 			j.LocalDir, j.Downloaded = p.localDir, true
 			return nil
