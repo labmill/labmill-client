@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"labmill-client/internal/account"
 	"labmill-client/internal/store"
 	"labmill-client/internal/transfer"
 )
@@ -189,4 +190,61 @@ func TestAutoFetchWithoutListing(t *testing.T) {
 	if !strings.Contains(r.Text, "Ask me to fetch") || r.Downloaded {
 		t.Errorf("got %+v", r)
 	}
+}
+
+// A result above the limit stays on the cluster: the job gets an event and a
+// message, with counts and no file names. the limit comes from the default.
+func TestAutoFetchResultsStayed(t *testing.T) {
+	const gib = int64(1) << 30
+	h := newHarness(t)
+	h.env.ListRemote = func(context.Context, transfer.Remote) ([]transfer.RemoteFile, error) {
+		return []transfer.RemoteFile{{Path: "big.bin", Size: 6 * gib}, {Path: "small.txt", Size: 10}}, nil
+	}
+	h.env.FreeSpace = func(string) (int64, error) { return 100 * gib, nil }
+	ctx := context.Background()
+	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateCompleted})
+	if r := h.env.AutoFetch(ctx, id, nil); r.Downloaded {
+		t.Fatalf("downloaded: %+v", r)
+	}
+	evs, _ := h.env.Store.Events(ctx, id, 0)
+	var text string
+	for _, e := range evs {
+		if e.Kind == account.EventResultsStayed {
+			text = e.Text
+		}
+	}
+	if !strings.Contains(text, `"files":2`) || strings.Contains(text, "big.bin") {
+		t.Errorf("event text %q", text)
+	}
+	j, _ := h.env.Store.Job(ctx, id)
+	if !strings.Contains(j.Message, "stayed on the cluster (2 files") || strings.Contains(j.Message, "big.bin") {
+		t.Errorf("message %q", j.Message)
+	}
+}
+
+func TestResultsStayedMessageKeptByJobStatus(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateCompleted})
+	h.env.recordResultsStayed(ctx, mustJob(t, h, id), 2, 100, func(string) {})
+	j := mustJob(t, h, id)
+	if !strings.HasPrefix(j.Message, resultsStayedText) {
+		t.Fatalf("message %q", j.Message)
+	}
+	// A moved run (resubmitted) keeps its own message.
+	h.env.Store.UpdateJob(ctx, id, func(j *store.Job) error { j.RemoteID, j.Message = "10", ""; return nil })
+	old := j
+	h.env.recordResultsStayed(ctx, old, 2, 100, func(string) {})
+	if m := mustJob(t, h, id).Message; m != "" {
+		t.Errorf("new run got %q", m)
+	}
+}
+
+func mustJob(t *testing.T, h *harness, id int64) store.Job {
+	t.Helper()
+	j, err := h.env.Store.Job(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return j
 }

@@ -102,6 +102,9 @@ type Site struct {
 	// NoS3Credentials is set by Site.yaml `s3_credentials_on_cluster: false`:
 	// Labmill does not copy an AWS profile to the login node (M66.1).
 	NoS3Credentials bool
+	// MaxAutoDownloadGB is Site.yaml `max_auto_download_gb`: the most an automatic
+	// download brings, in GB (0: the client default). clusters.yaml wins.
+	MaxAutoDownloadGB float64
 	// Hosts are the SSH host templates the first-run setup writes to
 	// ~/.ssh/config.d/labmill (User is filled in with the user's username).
 	// ProxyJump, when set, names another template's Alias.
@@ -221,12 +224,13 @@ func (s Site) KeyOnlyHostNames() []string {
 
 // file is Site.yaml as written.
 type file struct {
-	Domain    string `yaml:"domain"`
-	Default   bool   `yaml:"default"`
-	Name      string `yaml:"name"`
-	Skill     string `yaml:"skill"`
-	DocsURL   string `yaml:"docs_url"`
-	BrokerURL string `yaml:"broker_url"`
+	Domain    string  `yaml:"domain"`
+	Default   bool    `yaml:"default"`
+	Name      string  `yaml:"name"`
+	Skill     string  `yaml:"skill"`
+	DocsURL   string  `yaml:"docs_url"`
+	BrokerURL string  `yaml:"broker_url"`
+	MaxAutoGB float64 `yaml:"max_auto_download_gb"`
 	TwoFactor struct {
 		Help string `yaml:"help"`
 		URL  string `yaml:"url"`
@@ -296,6 +300,9 @@ func Parse(data []byte) (Site, error) {
 	if !ValidDomain(f.Domain) && f.Domain != GenericDomain {
 		bad("domain %q is not a lowercase internet domain", f.Domain)
 	}
+	if f.MaxAutoGB < 0 || f.MaxAutoGB > 1e6 {
+		bad("max_auto_download_gb must be a number of GB from 0 to 1000000")
+	}
 	if strings.TrimSpace(f.Name) == "" {
 		bad("name is empty")
 	}
@@ -325,19 +332,20 @@ func Parse(data []byte) (Site, error) {
 		}
 	}
 	s := Site{
-		Domain:          f.Domain,
-		IsDefault:       f.Default,
-		Name:            strings.TrimSpace(f.Name),
-		Skill:           f.Skill,
-		DocsURL:         f.DocsURL,
-		BrokerURL:       f.BrokerURL,
-		TwoFactorHelp:   strings.TrimSpace(f.TwoFactor.Help),
-		TwoFactorURL:    f.TwoFactor.URL,
-		TwoFactorName:   f.TwoFactor.Name,
-		NoS3Credentials: f.S3Creds != nil && !*f.S3Creds,
-		Roles:           map[string]string{},
-		Auth:            map[string]string{},
-		Clusters:        f.Clusters,
+		Domain:            f.Domain,
+		IsDefault:         f.Default,
+		Name:              strings.TrimSpace(f.Name),
+		Skill:             f.Skill,
+		DocsURL:           f.DocsURL,
+		BrokerURL:         f.BrokerURL,
+		TwoFactorHelp:     strings.TrimSpace(f.TwoFactor.Help),
+		TwoFactorURL:      f.TwoFactor.URL,
+		TwoFactorName:     f.TwoFactor.Name,
+		NoS3Credentials:   f.S3Creds != nil && !*f.S3Creds,
+		MaxAutoDownloadGB: f.MaxAutoGB,
+		Roles:             map[string]string{},
+		Auth:              map[string]string{},
+		Clusters:          f.Clusters,
 	}
 	s.KeyUpload = KeyUpload{URL: f.KeyUpload.URL, Instruction: strings.TrimSpace(f.KeyUpload.Instruction)}
 	if u := f.KeyUpload.URL; u != "" {

@@ -273,6 +273,7 @@ func TestParseErrors(t *testing.T) {
 		{"bad auth", minimal + "hosts: [{alias: a, hostname: a.example.edu, role: login, auth: token}]\n", "unknown auth"},
 		{"http key upload", minimal + "key_upload: {url: http://x.example}\n", "key_upload.url"},
 		{"multiline key instruction", minimal + "key_upload: {instruction: \"a\\nb\"}\n", "key_upload.instruction"},
+		{"negative auto download", minimal + "max_auto_download_gb: -1\n", "max_auto_download_gb"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Parse([]byte(tc.yaml))
@@ -615,5 +616,12 @@ func TestListCheckedBrokenProfile(t *testing.T) {
 	}
 	if got := listFS(fsys); len(got) != 1 {
 		t.Errorf("listFS = %d profiles", len(got))
+	}
+}
+
+func TestParseMaxAutoDownload(t *testing.T) {
+	s, err := Parse([]byte(minimal + "max_auto_download_gb: 20\n"))
+	if err != nil || s.MaxAutoDownloadGB != 20 {
+		t.Errorf("got %v, %v", s.MaxAutoDownloadGB, err)
 	}
 }

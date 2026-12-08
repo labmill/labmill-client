@@ -102,6 +102,7 @@ name: Example University       # shown in the first-run choice
 skill: site-example-edu        # must be "site-" + domain with dots as dashes
 docs_url: https://hpc.example.edu/docs      # optional, https
 broker_url: ""                 # optional Claude broker for this site; empty = call Anthropic directly with ANTHROPIC_API_KEY
+max_auto_download_gb: 0           # optional: largest automatic result download in GB; 0 = the 5 GB default; clusters.yaml wins
 two_factor:
   help: >-                     # shown when two-factor sign-in doesn't complete
     Example uses Duo. Enroll at https://it.example.edu/duo, then try again.
@@ -131,6 +132,7 @@ Notes on some keys:
 - **`default`**: `site.Default()` returns the one profile with `default: true`, or generic when none sets it. A `clusters.yaml` without `site:` means that profile, and first-run setup preselects it. Two profiles marked default, or `default` on generic, is an error.
 - **`broker_url`**: when set (or when `LABMILL_BROKER_URL` is set), model calls go to that broker with the token from `LABMILL_BROKER_TOKEN`. When empty, the client calls the Anthropic Messages API with the user's own `ANTHROPIC_API_KEY`.
 - **`two_factor.name`**: the product name used in prompts ("approve a Duo sign-in request"). Omit it and the login dialog uses generic wording; Labmill's code names no product.
+- **`max_auto_download_gb`**: the site's limit for the automatic result download (default 5 GB, owner decision 2026-11-11); the user's `max_auto_download_gb` in `clusters.yaml` wins. Results above the limit stay on the cluster.
 - **`hosts[].auth` and `key_upload`**: a host with `auth: key` accepts SSH keys only. The first login there runs Labmill's key setup (see [SSH](architecture.md#key-only-ssh-hosts)): it looks for a usable key (a configured `IdentityFile`, the default `~/.ssh/id_ed25519`, `id_ecdsa`, `id_rsa`, or an agent key) and otherwise creates an ed25519 key, shows the public key with `key_upload.instruction` and `key_upload.url`, waits for the user's confirmation and writes `IdentityFile` into `~/.ssh/config.d/labmill`. `key_upload` is site-wide and optional; without it the dialog says to upload the key as the site's documentation describes. The values belong in the site skill's access reference too.
 - **Reserved folder names**: `References`, `Evals`, `Diagrams` and `Tools` are never cluster folders.
 

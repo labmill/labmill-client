@@ -173,6 +173,9 @@ func BuildReport(j store.Job, evs []store.Event, ref string) (JobIn, bool) {
 			ended = f.End
 		}
 	}
+	if r, ok := resultsStayed(j, evs); ok {
+		in.Used = withResultsStayed(in.Used, r)
+	}
 	at := func(t time.Time) *time.Time {
 		if t.IsZero() {
 			return nil
@@ -443,4 +446,38 @@ func outputText(evs []store.Event, remoteID string) string {
 type SystemIn struct {
 	Host string `json:"host,omitempty"`
 	Name string `json:"name"`
+}
+
+// EventResultsStayed marks that a finished job's results were left on the
+// cluster because they were larger than the automatic download limit. Its
+// text is a ResultsStayed.
+const EventResultsStayed = "results-stayed"
+
+// ResultsStayed says how much stayed on the cluster. It holds no file names.
+type ResultsStayed struct {
+	RemoteID string `json:"remote_id"`
+	Files    int    `json:"files"`
+	Bytes    int64  `json:"bytes"`
+}
+
+// resultsStayed reads the latest EventResultsStayed of j's current run.
+func resultsStayed(j store.Job, evs []store.Event) (ResultsStayed, bool) {
+	for i := len(evs) - 1; i >= 0; i-- {
+		var r ResultsStayed
+		if evs[i].Kind == EventResultsStayed && json.Unmarshal([]byte(evs[i].Text), &r) == nil && r.RemoteID == j.RemoteID {
+			return r, true
+		}
+	}
+	return ResultsStayed{}, false
+}
+
+// withResultsStayed adds the "results_stayed" counts to the used object.
+func withResultsStayed(used json.RawMessage, r ResultsStayed) json.RawMessage {
+	m := map[string]any{}
+	if len(used) > 0 {
+		json.Unmarshal(used, &m)
+	}
+	m["results_stayed"] = map[string]any{"files": r.Files, "bytes": r.Bytes}
+	b, _ := json.Marshal(m)
+	return b
 }

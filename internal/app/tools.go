@@ -1121,7 +1121,10 @@ func (t *toolset) jobStatus() agent.Tool {
 					if cur.RemoteID != oldRemote {
 						return errJobMoved // resubmitted meanwhile: st is about the old ID
 					}
-					cur.State, cur.Message = state, st.Reason
+					cur.State = state
+					if !strings.HasPrefix(cur.Message, resultsStayedText) || cur.State == store.StateRunning {
+						cur.Message = st.Reason // else keep: the results stayed on the cluster
+					}
 					if f, ok := st.Facts(); ok {
 						cur.Facts = f
 					}

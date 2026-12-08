@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"labmill-client/internal/account"
 	"labmill-client/internal/store"
 	"labmill-client/internal/transfer"
 )
@@ -288,6 +289,7 @@ func (e *Env) AutoFetch(ctx context.Context, jobID int64, logf func(string)) Aut
 	}
 	logf(fmt.Sprintf("job #%d: %s, %s to download into %s (%d left out)", j.ID, plural(len(files), "file", "files"), transfer.FormatBytes(total), p.localDir, leftOut))
 	if limit := e.autoFetchLimit(); total > limit {
+		e.recordResultsStayed(ctx, j, len(files), total, logf)
 		return skip(fmt.Sprintf("they total %s, more than the %s limit for automatic downloads (max_auto_download_gb). They stay on the cluster in %s; the largest: %s.",
 			transfer.FormatBytes(total), transfer.FormatBytes(limit), sanitize(j.RemoteDir), largestFiles(files, 3)))
 	}
@@ -469,4 +471,26 @@ func largestFiles(files []transfer.RemoteFile, n int) string {
 		parts[i] = fmt.Sprintf("%s (%s)", sanitize(f.Path), transfer.FormatBytes(f.Size))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// resultsStayedText starts the status line of a job whose results stayed.
+const resultsStayedText = "results stayed on the cluster"
+
+// recordResultsStayed notes in the job's history and its status line that the
+// results stayed on the cluster. The event holds counts only, no file names.
+func (e *Env) recordResultsStayed(ctx context.Context, j store.Job, files int, bytes int64, logf func(string)) {
+	b, _ := json.Marshal(account.ResultsStayed{RemoteID: j.RemoteID, Files: files, Bytes: bytes})
+	if err := e.Store.AddEvent(ctx, j.ID, account.EventResultsStayed, string(b)); err != nil {
+		return
+	}
+	msg := fmt.Sprintf(resultsStayedText+" (%s, %s)", plural(files, "file", "files"), transfer.FormatBytes(bytes))
+	if err := e.Store.UpdateJob(ctx, j.ID, func(cur *store.Job) error {
+		if cur.RemoteID != j.RemoteID {
+			return errJobMoved
+		}
+		cur.Message = msg
+		return nil
+	}); err != nil && !errors.Is(err, errJobMoved) {
+		logf(fmt.Sprintf("job #%d: could not save the status line: %v", j.ID, err))
+	}
 }

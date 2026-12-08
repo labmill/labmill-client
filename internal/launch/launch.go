@@ -5,6 +5,7 @@
 package launch
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -462,7 +463,7 @@ func BuildWithProgress(ctx context.Context, ui UI, setup SetupFunc, progress Pro
 	}
 	env := &app.Env{
 		Config: cfg, Store: db, Skills: set,
-		MaxAutoDownloadBytes: int64(cfg.MaxAutoDownloadGB * (1 << 30)),
+		MaxAutoDownloadBytes: autoDownloadBytes(cfg.MaxAutoDownloadGB, st.MaxAutoDownloadGB),
 		Site:                 siteInfo(st, cfg.Clusters, others...),
 		Backend: func(ctx context.Context, c config.Cluster) (backend.Backend, error) {
 			return conns.backendFor(ctx, c)
@@ -1314,4 +1315,10 @@ func askSecrets(ctx context.Context, pr sshx.Prompter, title string, fields []ap
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+// autoDownloadBytes is the automatic download limit in bytes: the user's
+// clusters.yaml value wins over the site's; 0 means the app default.
+func autoDownloadBytes(user, site float64) int64 {
+	return int64(cmp.Or(user, site) * (1 << 30))
 }
