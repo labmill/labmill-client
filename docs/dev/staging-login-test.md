@@ -15,7 +15,7 @@ export LABMILL_ACCOUNT_URL=https://<staging address>
 3. **Send one job.** Run `labmill` with the test cluster, submit one small job and wait for it to end. Within about 2 minutes the uploader sends the record. Check that `GET /api/jobs` of the staging account lists one job record (ask ops, or use the web app job list).
 4. **Refuse each step on purpose.** After each case, ask ops to run `labmill status` on the server. The listed `api_rejects` must show a counter of the family named below (`login_approve_*`, `login_token_*` or `me_token_*`; ops knows the exact names), and the client must show a message the user can act on.
 
-   | Case | How | Expected counter | Expected client text |
+   | Case | How | Counter family | Client must show |
    |---|---|---|---|
    | Signed out | Open `/connect` signed out, press nothing | `login_approve_*` | the program says it stopped waiting, with a hint after 8 s |
    | Wrong token | `labmill login --token` with `lmt_wrong` | `login_token_*` | "not a Labmill program token" or a refusal from the server |
