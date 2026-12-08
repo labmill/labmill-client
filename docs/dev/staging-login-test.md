@@ -12,16 +12,16 @@ export LABMILL_ACCOUNT_URL=https://<staging address>
 
 1. **Make a test account.** Sign up on the staging web app with a test email. Verify the institution email, or the account stays a guest and job records are refused (`jobs_403_guest`).
 2. **Connect the computer.** Run `labmill login`. The browser opens `/connect`; press **Connect this computer**. Expected: `Connected to the Labmill account of <you>.` and `labmill whoami` names the account. Then `labmill logout` and run `labmill login --token` with a token made on the staging web app: the same result.
-3. **Send one job.** Run `labmill` with the test cluster, submit one small job and wait for it to end. Within about 2 minutes the uploader sends the record. Check that `GET /api/jobs` of the staging account lists one job record (ask ops, or use the web app job list).
+3. **Send one job.** Run `labmill` with the test cluster, submit one small job and wait for it to end. Within a few minutes (the uploader runs every minute) the client sends the record. Check that `GET /api/jobs` of the staging account lists one job record (ask ops, or use the web app job list).
 4. **Refuse each step on purpose.** After each case, ask ops to run `labmill status` on the server. The listed `api_rejects` must show a counter of the family named below (`login_approve_*`, `login_token_*` or `me_token_*`; ops knows the exact names), and the client must show a message the user can act on.
 
    | Case | How | Counter family | Client must show |
    |---|---|---|---|
-   | Signed out | Open `/connect` signed out, press nothing | `login_approve_*` | the program says it stopped waiting, with a hint after 8 s |
-   | Wrong token | `labmill login --token` with `lmt_wrong` | `login_token_*` | "not a Labmill program token" or a refusal from the server |
+   | Signed out | Run `labmill login`, open the address signed out, and do nothing | `login_approve_*` | after 5 minutes: "did not finish in 5 minutes". The web page may show its own hint earlier (ask ops) |
+   | Wrong token | `labmill login --token` with `lmt_wrongwrongwrongwrongwrong` (the right form, so the request is sent) | `me_token_*` | "the Labmill account did not accept the token: make a new program token and connect again" |
    | Code used twice | Open the same `/connect` approval link a second time | `login_approve_*` | a plain refusal the user can act on |
-   | Too many tokens | Make 10 program tokens in a row | `login_token_*` (429) | the 429 text, asking to wait |
-   | Revoked token | Revoke the program token in the web app, then end a job | `me_token_*` | the next `labmill whoami` says the token is not valid |
+   | Too many tries | Run `labmill login` 10 times in a row, approving each | `login_token_*` | 429: "too many sign-in tries: wait a minute"; or 409 when the account holds the most tokens it can have |
+   | Revoked token | Revoke the program token in the web app, then run `labmill whoami` | `me_token_*` | "the Labmill account did not accept the token: make a new program token and connect again" |
 5. **Write down every message a first-time user cannot act on.** For each: the exact text, the step, and what the user needed to know. Fix client texts in the client (`internal/account`, `cmd/labmill/account.go`, `cmd/labmill-gui/frontend/settings.js`) and web texts in `Connect.tsx` of the platform repository.
 
 ## Done when
