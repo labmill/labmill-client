@@ -1768,6 +1768,7 @@ func (t *toolset) submitJob() agent.Tool {
 			}
 			j.RemoteID, j.Script = id, script
 			msg := fmt.Sprintf("Submitted job %d (%s) to %s. The cluster's job ID is %s.", j.ID, j.Name, c.Name, id)
+			msg += purgeNote(t.env.Site.SlurmFor(c.Name), spec.WorkDir)
 			if w := t.saveRecipe(context.WithoutCancel(ctx), j, t.buildRecipe(j, script, files, spec)); w != "" {
 				msg += " " + w
 			}

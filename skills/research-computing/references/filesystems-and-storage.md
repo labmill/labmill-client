@@ -32,6 +32,10 @@ Rules of thumb:
 - Purge policies exist on scratch tiers (files untouched for N days are
   deleted, and `touch` to dodge it is often against the rules). Read the value
   in your site skill and plan around it.
+  Before you submit a job that runs in a purged scratch, tell the user the
+  purge age and that results must be copied out soon; Labmill adds this
+  warning to the submit and upload results when the site profile has
+  `purge_days`.
 
 ## Which file systems exist? (before answering "is there scratch / shared storage")
 
