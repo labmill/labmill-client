@@ -47,3 +47,13 @@ func TestReportResultsStayed(t *testing.T) {
 		t.Errorf("an earlier run counted: %s", in.Used)
 	}
 }
+
+// A failed job with results that stayed still reports its Slurm reason.
+func TestReportFailedKeepsCategoryWithResultsStayed(t *testing.T) {
+	j := store.Job{State: store.StateFailed, RemoteID: "9", Message: "TIMEOUT"}
+	evs := []store.Event{{Kind: EventResultsStayed, Text: `{"remote_id":"9","files":3,"bytes":6000}`}}
+	in, ok := BuildReport(j, evs, "ref")
+	if !ok || in.State != "TIMEOUT" || in.FailureCategory != "timeout" {
+		t.Errorf("ok=%v state=%q category=%q", ok, in.State, in.FailureCategory)
+	}
+}

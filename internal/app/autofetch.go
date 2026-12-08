@@ -267,6 +267,7 @@ func (e *Env) AutoFetch(ctx context.Context, jobID int64, logf func(string)) Aut
 		return skip("I found no files in its folder besides the ones you uploaded.")
 	}
 	if len(files) > AutoFetchMaxFiles {
+		e.recordResultsStayed(ctx, j, len(files), sumSizes(files), logf)
 		return skip(fmt.Sprintf("there are %d files, more than the %d-file limit for automatic downloads.", len(files), AutoFetchMaxFiles))
 	}
 	// Each file lands at localDir/<path>: the same checks as for a path the
@@ -295,6 +296,7 @@ func (e *Env) AutoFetch(ctx context.Context, jobID int64, logf func(string)) Aut
 	}
 	if e.FreeSpace != nil {
 		if free, err := e.FreeSpace(existingParent(p.localDir)); err == nil && float64(total) > float64(free)*autoFetchFreeShare {
+			e.recordResultsStayed(ctx, j, len(files), total, logf)
 			return skip(fmt.Sprintf("they total %s but only %s is free on this computer (I keep 10%% free).", transfer.FormatBytes(total), transfer.FormatBytes(free)))
 		}
 	}
@@ -489,9 +491,20 @@ func (e *Env) recordResultsStayed(ctx context.Context, j store.Job, files int, b
 		if cur.RemoteID != j.RemoteID {
 			return errJobMoved
 		}
-		cur.Message = msg
+		// A failed job keeps its Slurm reason (it gives the failure category).
+		if cur.State == store.StateCompleted || cur.State == store.StateFetched {
+			cur.Message = msg
+		}
 		return nil
 	}); err != nil && !errors.Is(err, errJobMoved) {
 		logf(fmt.Sprintf("job #%d: could not save the status line: %v", j.ID, err))
 	}
+}
+
+// sumSizes is the total size of files.
+func sumSizes(files []transfer.RemoteFile) (n int64) {
+	for _, f := range files {
+		n += f.Size
+	}
+	return n
 }

@@ -1122,7 +1122,7 @@ func (t *toolset) jobStatus() agent.Tool {
 						return errJobMoved // resubmitted meanwhile: st is about the old ID
 					}
 					cur.State = state
-					if !strings.HasPrefix(cur.Message, resultsStayedText) || cur.State == store.StateRunning {
+					if !strings.HasPrefix(cur.Message, resultsStayedText) || (cur.State != store.StateCompleted && cur.State != store.StateFetched) {
 						cur.Message = st.Reason // else keep: the results stayed on the cluster
 					}
 					if f, ok := st.Facts(); ok {
@@ -2098,7 +2098,7 @@ func (t *toolset) download(ctx context.Context, p fetchPlan) (written []string, 
 			// stays visible); the folder is recorded either way.
 			if !(p.auto && j.State == store.StateFailed) {
 				j.State = store.StateFetched
-				if strings.HasPrefix(j.Message, resultsStayedText) {
+				if strings.HasPrefix(j.Message, resultsStayedText) && (p.auto || wholeFolder(p.paths)) {
 					j.Message = "" // the results are on this computer now
 				}
 			}
@@ -2244,4 +2244,14 @@ func resolvedDefaults(ctx context.Context, be backend.Backend, spec backend.JobS
 		parts = append(parts, "memory: "+defaultMemText(p))
 	}
 	return "Defaults from partition " + sanitize(p.Name) + " (the job sets none): " + strings.Join(parts, "; ") + ". Tell the user, and set time_minutes or memory_gb when the job needs other values."
+}
+
+// wholeFolder reports whether paths name the job's whole folder.
+func wholeFolder(paths []string) bool {
+	for _, p := range paths {
+		if c := path.Clean(p); c == "." || c == "/" {
+			return true
+		}
+	}
+	return false
 }

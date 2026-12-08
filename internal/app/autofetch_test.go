@@ -274,10 +274,121 @@ func TestFetchClearsResultsStayed(t *testing.T) {
 	ctx := context.Background()
 	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateCompleted})
 	h.env.recordResultsStayed(ctx, mustJob(t, h, id), 2, 100, func(string) {})
-	if _, err := h.run(t, "fetch_results", map[string]any{"job_id": id, "paths": []string{"out/a.txt"}}); err != nil {
+	if _, err := h.run(t, "fetch_results", map[string]any{"job_id": id, "paths": []string{"."}}); err != nil {
 		t.Fatal(err)
 	}
 	if j := mustJob(t, h, id); j.State != store.StateFetched || j.Message != "" {
 		t.Errorf("after fetch: %s %q", j.State, j.Message)
+	}
+}
+
+// A failed job whose results stay keeps its Slurm reason, so the report still
+// gives the failure category.
+func TestResultsStayedKeepsFailureReason(t *testing.T) {
+	const gib = int64(1) << 30
+	h := newHarness(t)
+	h.env.ListRemote = func(context.Context, transfer.Remote) ([]transfer.RemoteFile, error) {
+		return []transfer.RemoteFile{{Path: "big.bin", Size: 6 * gib}}, nil
+	}
+	h.env.FreeSpace = func(string) (int64, error) { return 100 * gib, nil }
+	ctx := context.Background()
+	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateFailed, Message: "TIMEOUT"})
+	h.env.AutoFetch(ctx, id, nil)
+	j := mustJob(t, h, id)
+	if j.Message != "TIMEOUT" {
+		t.Errorf("message %q", j.Message)
+	}
+	evs, _ := h.env.Store.Events(ctx, id, 0)
+	var n int
+	for _, e := range evs {
+		if e.Kind == account.EventResultsStayed {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d results-stayed events", n)
+	}
+}
+
+// Skips for too many files and too little free disk leave a record as well.
+func TestResultsStayedOtherSkips(t *testing.T) {
+	ctx := context.Background()
+	t.Run("too many files", func(t *testing.T) {
+		h := newHarness(t)
+		var files []transfer.RemoteFile
+		for i := 0; i <= AutoFetchMaxFiles; i++ {
+			files = append(files, transfer.RemoteFile{Path: fmt.Sprintf("o/f%d", i), Size: 1})
+		}
+		h.env.ListRemote = func(context.Context, transfer.Remote) ([]transfer.RemoteFile, error) { return files, nil }
+		id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "t", Cluster: "hpcone", RemoteDir: "/home/alice/t", RemoteID: "9", State: store.StateCompleted})
+		h.env.AutoFetch(ctx, id, nil)
+		if m := mustJob(t, h, id).Message; !strings.HasPrefix(m, resultsStayedText) {
+			t.Errorf("message %q", m)
+		}
+	})
+	t.Run("not enough free disk", func(t *testing.T) {
+		h := newHarness(t)
+		h.env.ListRemote = func(context.Context, transfer.Remote) ([]transfer.RemoteFile, error) {
+			return []transfer.RemoteFile{{Path: "a.bin", Size: 950}}, nil
+		}
+		h.env.FreeSpace = func(string) (int64, error) { return 1000, nil }
+		id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "t", Cluster: "hpcone", RemoteDir: "/home/alice/t", RemoteID: "9", State: store.StateCompleted})
+		h.env.AutoFetch(ctx, id, nil)
+		if m := mustJob(t, h, id).Message; !strings.HasPrefix(m, resultsStayedText) {
+			t.Errorf("message %q", m)
+		}
+	})
+}
+
+// The Site.yaml limit (Env.MaxAutoDownloadBytes) replaces the default.
+func TestAutoFetchUsesConfiguredLimit(t *testing.T) {
+	const gib = int64(1) << 30
+	run := func(limit int64) AutoFetchResult {
+		h := newHarness(t)
+		h.env.MaxAutoDownloadBytes = limit
+		h.env.ListRemote = func(context.Context, transfer.Remote) ([]transfer.RemoteFile, error) {
+			return []transfer.RemoteFile{{Path: "big.bin", Size: 3 * gib}}, nil
+		}
+		h.env.FreeSpace = func(string) (int64, error) { return 100 * gib, nil }
+		id, _ := h.env.Store.CreateJob(context.Background(), store.Job{Name: "t", Cluster: "hpcone", RemoteDir: "/home/alice/t", RemoteID: "9", State: store.StateCompleted})
+		return h.env.AutoFetch(context.Background(), id, nil)
+	}
+	if r := run(2 * gib); r.Downloaded || !strings.Contains(r.Text, "more than the 2.0 GiB limit") {
+		t.Errorf("2 GiB limit: %+v", r)
+	}
+	if r := run(10 * gib); !r.Downloaded {
+		t.Errorf("10 GiB limit: %+v", r)
+	}
+}
+
+// A job that is back in the queue does not keep a stale "results stayed" line.
+func TestJobStatusDropsResultsStayedWhenRequeued(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", Backend: "slurm", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateCompleted})
+	h.env.recordResultsStayed(ctx, mustJob(t, h, id), 2, 100, func(string) {})
+	h.be.status = backend.Status{State: store.StatePending, Reason: "Priority"}
+	if _, err := h.run(t, "job_status", map[string]any{"job_id": id}); err != nil {
+		t.Fatal(err)
+	}
+	if m := mustJob(t, h, id).Message; m != "Priority" {
+		t.Errorf("message %q", m)
+	}
+}
+
+// A fetch of part of the results keeps the line; the whole folder clears it.
+func TestPartialFetchKeepsResultsStayed(t *testing.T) {
+	h := newHarness(t)
+	h.env.Download = func(_ context.Context, _ transfer.Remote, paths []string, localDir string, _ func(transfer.Progress)) ([]string, error) {
+		return []string{filepath.Join(localDir, paths[0])}, nil
+	}
+	ctx := context.Background()
+	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateCompleted})
+	h.env.recordResultsStayed(ctx, mustJob(t, h, id), 2, 100, func(string) {})
+	if _, err := h.run(t, "fetch_results", map[string]any{"job_id": id, "paths": []string{"out/a.txt"}}); err != nil {
+		t.Fatal(err)
+	}
+	if m := mustJob(t, h, id).Message; !strings.HasPrefix(m, resultsStayedText) {
+		t.Errorf("partial fetch cleared the line: %q", m)
 	}
 }
