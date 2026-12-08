@@ -264,3 +264,20 @@ func TestJobStatusKeepsResultsStayed(t *testing.T) {
 		t.Errorf("message after job_status = %q", m)
 	}
 }
+
+// A fetch that brings the results to this computer clears "results stayed".
+func TestFetchClearsResultsStayed(t *testing.T) {
+	h := newHarness(t)
+	h.env.Download = func(_ context.Context, _ transfer.Remote, paths []string, localDir string, _ func(transfer.Progress)) ([]string, error) {
+		return []string{filepath.Join(localDir, paths[0])}, nil
+	}
+	ctx := context.Background()
+	id, _ := h.env.Store.CreateJob(ctx, store.Job{Name: "train", Cluster: "hpcone", RemoteDir: "/home/alice/train", RemoteID: "9", State: store.StateCompleted})
+	h.env.recordResultsStayed(ctx, mustJob(t, h, id), 2, 100, func(string) {})
+	if _, err := h.run(t, "fetch_results", map[string]any{"job_id": id, "paths": []string{"out/a.txt"}}); err != nil {
+		t.Fatal(err)
+	}
+	if j := mustJob(t, h, id); j.State != store.StateFetched || j.Message != "" {
+		t.Errorf("after fetch: %s %q", j.State, j.Message)
+	}
+}
