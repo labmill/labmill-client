@@ -18,6 +18,17 @@ import (
 // BrowserTimeout is how long BrowserLogin waits for the browser.
 const BrowserTimeout = 5 * time.Minute
 
+// BrowserHintAfter is how long BrowserLogin waits before it shows BrowserWaitHint.
+var BrowserHintAfter = 8 * time.Second
+
+// BrowserWaitHint, when set, gets one plain sentence if the browser has not
+// finished the sign-in after BrowserHintAfter. A front end sets it to show the
+// sentence (the terminal prints it).
+var BrowserWaitHint func(msg string)
+
+// WaitHintText says what the user can do while the program waits.
+const WaitHintText = "Still waiting for the browser. Sign in on the page if it asks, then press Connect this computer. If no page opened, use the address above. Press Ctrl+C to stop."
+
 // BrowserLogin signs in through the browser (owner, 2026-11-12): it listens on 127.0.0.1, calls open with the
 // account's /connect page, waits for the one-time code on /callback, trades it with the PKCE verifier for a program
 // token (POST /api/client-auth/token), checks the token and saves the link at path. name labels the token
@@ -75,16 +86,27 @@ func BrowserLogin(ctx context.Context, path, baseURL, name string, open func(url
 	}
 	ctx, cancel := context.WithTimeout(ctx, BrowserTimeout)
 	defer cancel()
+	hint := time.NewTimer(BrowserHintAfter)
+	defer hint.Stop()
 	var code string
-	select {
-	case code = <-codes:
-	case why := <-refused:
-		return Me{}, fmt.Errorf("the sign-in in the browser was not completed (%s): run labmill login to try again", oneLine(why, 64))
-	case <-ctx.Done():
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return Me{}, errors.New("the sign-in in the browser did not finish in 5 minutes: run labmill login to try again")
+wait:
+	for {
+		select {
+		case code = <-codes:
+			break wait
+		case <-hint.C:
+			if BrowserWaitHint != nil {
+				BrowserWaitHint(WaitHintText)
+			}
+			continue
+		case why := <-refused:
+			return Me{}, fmt.Errorf("the sign-in in the browser was not completed (%s): run labmill login to try again", oneLine(why, 64))
+		case <-ctx.Done():
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return Me{}, errors.New("the sign-in in the browser did not finish in 5 minutes: run labmill login to try again")
+			}
+			return Me{}, ctx.Err()
 		}
-		return Me{}, ctx.Err()
 	}
 	var out struct {
 		Token string `json:"token"`

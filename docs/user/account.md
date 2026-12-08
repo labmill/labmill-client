@@ -34,7 +34,7 @@ When you connect for the first time, Labmill sends the jobs that ended in the la
 - **Desktop app:** the first-run welcome form has **Sign in with your browser**. Later, use **Settings > Labmill account > Sign in with your browser**.
 - **Terminal:** run `labmill login`. Labmill opens your browser at app.labmill.org (the address is printed too, for example when you work over SSH). Sign in there and press **Connect this computer**. Then go back to Labmill. The sign-in code stays on your computer and the page never shows the token.
 
-Labmill waits up to 5 minutes for the browser.
+Labmill waits up to 5 minutes for the browser. After 8 seconds without an answer, the terminal shows a hint: sign in on the page if it asks, then press **Connect this computer**.
 
 **With a program token** (when no browser is at hand):
 

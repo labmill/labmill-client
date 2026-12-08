@@ -48,6 +48,7 @@ func runAccount(ctx context.Context, args []string, stdin io.Reader, stdout, std
 			me, err = account.Login(ctx, path, base, tok, nil, time.Now())
 		} else {
 			host, _ := os.Hostname()
+			account.BrowserWaitHint = func(m string) { fmt.Fprintln(stderr, m) }
 			me, err = account.BrowserLogin(ctx, path, base, host, func(u string) error {
 				fmt.Fprintf(stderr, "Sign in to Labmill in your browser. If no browser opens, open this address:\n  %s\n", u)
 				_ = mailreq.Open(u) // the printed address is the fallback (for example over SSH)

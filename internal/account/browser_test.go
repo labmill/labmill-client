@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -282,5 +283,33 @@ func TestBrowserLoginTooManyTokens(t *testing.T) {
 	}
 	if _, ok, _ := Load(path); ok {
 		t.Error("a link was saved")
+	}
+}
+
+// A browser that takes longer than BrowserHintAfter gets one hint, and the
+// wait goes on.
+func TestBrowserLoginWaitHint(t *testing.T) {
+	old, oldHint := BrowserHintAfter, BrowserWaitHint
+	defer func() { BrowserHintAfter, BrowserWaitHint = old, oldHint }()
+	BrowserHintAfter = 20 * time.Millisecond
+	hints := make(chan string, 4)
+	BrowserWaitHint = func(m string) { hints <- m }
+	ctx, cancel := context.WithCancel(context.Background())
+	got := make(chan bool, 1)
+	go func() {
+		select {
+		case m := <-hints:
+			got <- m == WaitHintText
+		case <-time.After(5 * time.Second):
+			got <- false
+		}
+		cancel() // the hint came: stop waiting
+	}()
+	_, err := BrowserLogin(ctx, filepath.Join(t.TempDir(), "a.json"), "https://example.invalid", "", func(string) error { return nil }, nil, time.Now())
+	if err == nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+	if !<-got {
+		t.Error("no hint was shown")
 	}
 }
