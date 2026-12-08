@@ -299,7 +299,13 @@ func TestBrowserLoginWaitHint(t *testing.T) {
 	go func() {
 		select {
 		case m := <-hints:
-			got <- m == WaitHintText
+			ok := m == WaitHintText
+			select { // the wait goes on, and the hint is not repeated
+			case <-hints:
+				ok = false
+			case <-time.After(5 * BrowserHintAfter):
+			}
+			got <- ok
 		case <-time.After(5 * time.Second):
 			got <- false
 		}
