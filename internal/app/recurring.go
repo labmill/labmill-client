@@ -195,12 +195,11 @@ func (t *toolset) recurringPlan(ctx context.Context, input json.RawMessage) (rec
 	if j.RemoteDir != "" {
 		dir = backend.Quote([]string{j.RemoteDir})
 	}
-	// "&& sbatch " is replaced by the full path of sbatch on the login node when the line is written: cron's PATH is short.
-	prefix := "" // set below with the schedule
+	// The script builds the line around the full path of sbatch ("$sb"): cron's PATH is short.
 	rest := " \"" + file + "\" >> \"" + recurringDir + "/" + name + ".log\" 2>&1 " + recurringMarker + name
 	sched := strings.TrimSpace(in.Schedule)
 	p.in, p.body = in, strings.ReplaceAll(j.Script, "\r\n", "\n")
-	prefix = sched + " cd " + dir + " && "
+	prefix := sched + " cd " + dir + " && "
 	p.line = prefix + "sbatch" + rest // as shown; the script puts the full path of sbatch in
 	p.perDay = runsPerDay(sched)
 	p.reboot = sched == "@reboot"
@@ -225,7 +224,7 @@ func (t *toolset) recurringPlan(ctx context.Context, input json.RawMessage) (rec
 // changes anything) and keeps a copy of it in a file of its own per edit.
 func recurringRead() string {
 	return "mkdir -p \"" + recurringDir + "\"\n" +
-		"cur=$(crontab -l 2>&1) || case \"$cur\" in *\"no crontab\"*) cur= ;; *) echo \"cannot read the crontab: $cur\" >&2; exit 5 ;; esac\n" +
+		"cur=$(crontab -l 2>/dev/null) || { e=$(crontab -l 2>&1 >/dev/null); case \"$e\" in *\"no crontab\"*) cur= ;; *) echo \"cannot read the crontab: $e\" >&2; exit 5 ;; esac; }\n" +
 		"[ -z \"$cur\" ] || printf '%s\\n' \"$cur\" > \"" + recurringDir + "/crontab.backup.$(date +%Y%m%d-%H%M%S)\"\n"
 }
 
