@@ -1700,6 +1700,9 @@ func (t *toolset) submitJob() agent.Tool {
 			if pl, ok := t.jobPlan(context.Background(), j.ID); ok {
 				p.Paid = pl.Paid // a paid job is never approved automatically
 			}
+			if t.env.Site.SlurmFor(j.Cluster).Cost != nil {
+				p.Paid = true // also when the stored plan is older than the cost rule
+			}
 			if pf := t.preflight(context.Background(), j); pf != "" {
 				p.Summary += preflightMark + pf // read-only; M64.2
 			}

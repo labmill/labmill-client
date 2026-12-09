@@ -63,9 +63,13 @@ New job names, new file names and script comments stay in plain ASCII English.
   what is wrong with the script (account, partition, time limit, memory). Fix
   the script, then run `sbatch job.sh`. If the check cannot run, submit anyway.
 - **Paid clusters:** if the site charges for jobs (your site skill or the
-  cluster's price list says so), always set a time limit, work out the most the
-  job can cost (nodes x (cores x core rate + GPUs x GPU rate) x hours), tell the
-  user, and submit only after they agree to that amount.
+  cluster's price list says so), always set a time limit, cores and memory.
+  Work out the most the job can cost: nodes x (cores x core rate + GPUs x GPU
+  rate + GB x GB rate) x hours. Cores, GPUs and memory count per node; check
+  what the script asks for with `grep '^#SBATCH' job.sh`, and what Slurm
+  adds when it does not (`scontrol show partition <p>` shows DefMemPerNode and
+  DefaultTime). Tell the user the amount and submit only after they agree. A
+  resubmit after a failure is a new job: ask again, with the new amount.
 - **Submit:** `sbatch job.sh`; watch with `squeue -u $USER`; afterwards
   `sacct -j <jobid>`; cancel with `scancel <jobid>`. Report the job ID and let
   it run in the background; check when asked instead of polling

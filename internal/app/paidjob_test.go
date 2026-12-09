@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"labmill-client/internal/agent"
+	"labmill-client/internal/backend"
 	"labmill-client/internal/rules"
 	"labmill-client/internal/store"
 )
@@ -86,5 +87,21 @@ func TestCostMax(t *testing.T) {
 	}
 	if got := c.Max(0, 0, 0, 0, time.Hour); got != 1 { // one node, one core
 		t.Errorf("defaults = %v", got)
+	}
+}
+
+// Resources left to the scheduler defaults give no estimate: "at most" would be a guess.
+func TestCostLineUnsetResources(t *testing.T) {
+	c := rules.Cost{Unit: "SU", PerCoreHour: 1, PerGBHour: 0.5}
+	for name, spec := range map[string]backend.JobSpec{
+		"no memory": {CPUs: 4, Time: time.Hour},
+		"no cores":  {MemoryGB: 8, Time: time.Hour},
+	} {
+		if got := costLine(c, spec); !strings.Contains(got, "Cost: not known") || strings.Contains(got, "at most") {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	if got := costLine(rules.Cost{Unit: "SU", PerCoreHour: 1}, backend.JobSpec{CPUs: 4, Time: time.Hour}); !strings.Contains(got, "at most 4.00 SU") {
+		t.Errorf("memory is free: %q", got)
 	}
 }

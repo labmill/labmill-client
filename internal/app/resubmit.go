@@ -242,6 +242,11 @@ func (r *Resubmitter) Handle(ctx context.Context, j store.Job, be backend.Backen
 	if !preempt && growWhy == "" {
 		return false
 	}
+	if plan.Paid {
+		// The user approved one cost. A second run, or a bigger one, needs a new approval.
+		r.sayOnce(fmt.Sprintf("paid-%d", j.ID), fmt.Sprintf("Job #%d (%s) ended early on a cluster that charges for jobs. It is not resubmitted by itself; ask me to submit it again to get a new cost to approve.", j.ID, j.Name))
+		return false
+	}
 	if !haveSpec {
 		spec = backend.JobSpec{WorkDir: j.RemoteDir}
 	}

@@ -125,6 +125,12 @@ func costLine(c rules.Cost, spec backend.JobSpec) string {
 	if spec.Time <= 0 {
 		return "Cost: not known, the job has no time limit (set one to get an estimate)." + tail
 	}
+	if spec.MemoryGB <= 0 && c.PerGBHour > 0 {
+		return "Cost: not known, the job sets no memory and the cluster charges for memory (set one to get an estimate)." + tail
+	}
+	if spec.CPUs <= 0 && c.PerCoreHour > 0 {
+		return "Cost: not known, the job sets no core count and the cluster charges for cores (set one to get an estimate)." + tail
+	}
 	max := c.Max(spec.Nodes, spec.CPUs, spec.GPUs, spec.MemoryGB, spec.Time)
 	return fmt.Sprintf("Cost: at most %.2f %s (%s at the site's rates, held for the whole time limit of %s; a job that ends sooner costs less).", max, c.Unit, describeResources(spec), spec.Time) + tail
 }

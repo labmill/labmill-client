@@ -311,3 +311,19 @@ func TestFallbackScript(t *testing.T) {
 		})
 	}
 }
+
+// A paid job is never resubmitted on its own: the approved cost covers one run.
+func TestResubmitSkipsPaidJob(t *testing.T) {
+	for _, reason := range []string{"TIMEOUT", "OUT_OF_MEMORY", "PREEMPTED"} {
+		plan := preemptPlan()
+		plan.Paid = true
+		f := newResubFixture(t, plan)
+		be := &resubBackend{}
+		if f.rs.Handle(context.Background(), f.job(t), be, failed(reason, 0)) || len(be.submitted) != 0 {
+			t.Fatalf("%s: paid job resubmitted", reason)
+		}
+		if n := strings.Join(f.notes, "\n"); !strings.Contains(n, "charges for jobs") {
+			t.Errorf("%s: notes %q", reason, f.notes)
+		}
+	}
+}
