@@ -664,6 +664,7 @@ func BuildWithProgress(ctx context.Context, ui UI, setup SetupFunc, progress Pro
 	// monitor and by job_status; the monitor's backend never opens a login
 	// dialog, and a lost connection defers the resubmission.
 	rs := &app.Resubmitter{Store: db, Notify: ui.JobNotice,
+		Paid: func(cluster string) bool { return env.Site.SlurmFor(cluster).Cost != nil },
 		Log: func(line string) {
 			_ = appendLog(filepath.Join(filepath.Dir(dbPath), "labmill.log"), "automatic resubmission", []string{line})
 		}}

@@ -327,3 +327,13 @@ func TestResubmitSkipsPaidJob(t *testing.T) {
 		}
 	}
 }
+
+// A plan stored before the cost rule existed is still held back on a paid cluster.
+func TestResubmitSkipsPaidClusterOldPlan(t *testing.T) {
+	f := newResubFixture(t, preemptPlan())
+	f.rs.Paid = func(c string) bool { return c == "hpcone" }
+	be := &resubBackend{}
+	if f.rs.Handle(context.Background(), f.job(t), be, failed("TIMEOUT", 0)) || len(be.submitted) != 0 {
+		t.Fatal("old plan on a paid cluster was resubmitted")
+	}
+}
