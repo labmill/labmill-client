@@ -146,8 +146,8 @@ func TestToolSetAndApprovalGates(t *testing.T) {
 		"update_todos": false,
 		"upload_data":  true, "submit_job": true, "cancel_job": true, "probe_storage": false, "probe_qos": false, "browse_remote": false, "check_quota": false, "fetch_results": true, "cleanup_job": true,
 		"add_cluster": true, "set_cluster_account": true, "request_account": true, "ask_rse": true, "job_worked": false, "job_recipe": false, "rerun_job": false, "compare_clusters": true,
-		"s3_credentials_to_cluster": true,
-		"remote_command":            true, // gated, except read-only commands (Propose returns agent.ErrNoApproval)
+		"s3_credentials_to_cluster": true, "recurring_job": true,
+		"remote_command": true, // gated, except read-only commands (Propose returns agent.ErrNoApproval)
 	}
 	if len(h.tools) != len(want) {
 		t.Errorf("got %d tools, want %d", len(h.tools), len(want))

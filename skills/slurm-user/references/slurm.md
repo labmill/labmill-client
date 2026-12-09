@@ -126,6 +126,10 @@ To run it again, submit the same script from the same work folder: `cd <work fol
 
 Before a second run, check that no other job still runs in that work folder (`squeue --me -o "%i %Z"`). If the job was resubmitted with a changed script (more memory, another partition), repeat the current script, not the first one. In Labmill the recipe is saved when a job is submitted. job_recipe shows it; rerun_job drafts a new job from it, and the user approves the script again with submit_job.
 
+## Recurring jobs
+
+Use the user's own crontab on the login node, never a server timer or a loop that keeps running. Show the script and the exact cron line first, and add it only after the user agrees. Save the script in a folder of its own (`~/.labmill/recurring/<name>.sh`) and let the line only run `cd <work folder> && sbatch <script>`. Back up the crontab first (`crontab -l > crontab.backup`), then add the line with a marker comment at its end (`# labmill:<name>`), so it can be found and removed again: `crontab -l`, then `crontab -` with the new list. Refuse "every minute", and write `%` as `\%` in a cron line. Each run is a new job: on a cluster that charges for jobs the user agrees to that cost once, so say how much one run can cost and how often it runs. In Labmill the typed tool is recurring_job (add, list, remove).
+
 ## Partitions, accounts and QOS
 
 Partition access is usually gated by `AllowAccounts` (or groups/QOS) in the

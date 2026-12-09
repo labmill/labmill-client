@@ -97,6 +97,9 @@ var toolSkills = map[string][]skillSection{
 		{"slurm-user", "references/from-your-laptop.md", "show-before-you-move-or-submit"},
 		{"slurm-user", "references/slurm.md", "a-job-script"},
 	},
+	"recurring_job": {
+		{"slurm-user", "references/slurm.md", "recurring-jobs"},
+	},
 	"cancel_job": {
 		{"slurm-user", "references/from-your-laptop.md", "show-before-you-move-or-submit"},
 		{"slurm-user", "references/slurm.md", "commands"},
