@@ -41,6 +41,7 @@ A job that Slurm requeued (preemption, node failure) shows `Restarts` in
 | `State` is `FAILED` and the exit code is `1:0` | The program stopped with an error. The log has the reason. |
 | Exit code `0:9` or `0:15`, or `Killed` in the log | A signal ended the job. With `ReqMem` close to `MaxRSS` it is the memory limit; otherwise `scancel` or a node problem. |
 | `State` is `NODE_FAIL` or `PREEMPTED` | Not your code. Resubmit, on a partition that does not preempt if it happens again. |
+| `State` is `TIMEOUT` or `OUT_OF_MEMORY` | The limit was too small. Resubmit once with double the value: raise `--time` (or `-t`), or `--mem` (or `--mem-per-cpu`), in the same script (`grep -E "^#SBATCH" job.sh`, then `sbatch job.sh`). A second failure of the same kind is final: look at the usage first. Labmill does this once by itself and records the count in the job record. On a paid cluster it asks again first. |
 | `ReqMem` ends in `n` (for example `4000Mn`), several tasks per node | The size is per node, but `MaxRSS` is the largest single task. Multiply `MaxRSS` by the tasks per node before you compare it with `ReqMem`. |
 | An array job | `sacct -X` gives one line per task. Look at the first task that did not complete, and query its steps with `sacct -j <jobid>_<task> -P -o JobID,MaxRSS`. |
 | `ReqMem` ends in `c` (for example `4Gc`) | The size is per CPU. Multiply it by the CPU count before you compare with `MaxRSS`. |
