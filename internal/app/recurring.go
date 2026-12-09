@@ -224,7 +224,7 @@ func (t *toolset) recurringPlan(ctx context.Context, input json.RawMessage) (rec
 // changes anything) and keeps a copy of it in a file of its own per edit.
 func recurringRead() string {
 	return "mkdir -p \"" + recurringDir + "\"\n" +
-		"cur=$(crontab -l 2>/dev/null) || { e=$(crontab -l 2>&1 >/dev/null); case \"$e\" in *\"no crontab\"*) cur= ;; *) echo \"cannot read the crontab: $e\" >&2; exit 5 ;; esac; }\n" +
+		"cur=$(crontab -l 2>/dev/null) || { e=$(crontab -l 2>&1 >/dev/null) || true; case \"$e\" in *\"no crontab\"*) cur= ;; *) echo \"cannot read the crontab: $e\" >&2; exit 5 ;; esac; }\n" +
 		"[ -z \"$cur\" ] || printf '%s\\n' \"$cur\" > \"" + recurringDir + "/crontab.backup.$(date +%Y%m%d-%H%M%S)\"\n"
 }
 
