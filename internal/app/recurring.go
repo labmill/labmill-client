@@ -80,7 +80,8 @@ func cronCount(field string, max int) (int, bool) {
 	seen := map[int]bool{}
 	for _, part := range strings.Split(field, ",") {
 		rng, step := part, 1
-		if r, s, found := strings.Cut(part, "/"); found {
+		r, s, found := strings.Cut(part, "/")
+		if found {
 			n, err := strconv.Atoi(s)
 			if err != nil || n < 1 {
 				return 0, false
@@ -95,6 +96,9 @@ func cronCount(field string, max int) (int, bool) {
 				return 0, false
 			}
 			lo, hi = x, x
+			if found && !isRange {
+				hi = max // cron reads N/step as N-max/step
+			}
 			if isRange {
 				if hi, err = strconv.Atoi(b); err != nil {
 					return 0, false
@@ -151,7 +155,7 @@ func (t *toolset) recurringPlan(ctx context.Context, input json.RawMessage) (rec
 		if !recurringNameRE.MatchString(in.Name) {
 			return p, errors.New("name must be the name of a recurring job (lowercase letters, digits and '-'); use action list to see them.")
 		}
-		p.script = "set -e\n" + recurringBackup() + cronHas(in.Name, true) + cronEdit(in.Name, "") +
+		p.script = "set -e\n" + recurringRead() + cronHas(in.Name, true) + cronEdit(in.Name, "") +
 			"echo \"Removed from the crontab of $(hostname -f 2>/dev/null || hostname). The saved script ~/.labmill/recurring/" + in.Name + ".sh stays.\"\n"
 		return p, nil
 	case "add":
@@ -192,13 +196,15 @@ func (t *toolset) recurringPlan(ctx context.Context, input json.RawMessage) (rec
 		dir = backend.Quote([]string{j.RemoteDir})
 	}
 	// "&& sbatch " is replaced by the full path of sbatch on the login node when the line is written: cron's PATH is short.
-	run := "cd " + dir + " && sbatch \"" + file + "\" >> \"" + recurringDir + "/" + name + ".log\" 2>&1"
+	prefix := "" // set below with the schedule
+	rest := " \"" + file + "\" >> \"" + recurringDir + "/" + name + ".log\" 2>&1 " + recurringMarker + name
 	sched := strings.TrimSpace(in.Schedule)
 	p.in, p.body = in, strings.ReplaceAll(j.Script, "\r\n", "\n")
-	p.line = sched + " " + run + " " + recurringMarker + name
+	prefix = sched + " cd " + dir + " && "
+	p.line = prefix + "sbatch" + rest // as shown; the script puts the full path of sbatch in
 	p.perDay = runsPerDay(sched)
 	p.reboot = sched == "@reboot"
-	p.frequent = p.perDay > frequentPerDay || p.reboot
+	p.frequent = p.perDay == 0 || p.perDay > frequentPerDay || p.reboot // an unknown count is never automatic
 	if pl, ok := t.jobPlan(ctx, j.ID); ok && pl.Paid {
 		p.cost = pl.Cost
 	}
@@ -206,25 +212,27 @@ func (t *toolset) recurringPlan(ctx context.Context, input json.RawMessage) (rec
 		p.body += "\n"
 	}
 	p.script = "set -e\nsb=$(command -v sbatch) || { echo 'sbatch is not on the PATH of this login node' >&2; exit 4; }\n" +
-		"mkdir -p \"" + recurringDir + "\"\n" + cronHas(name, false) +
+		recurringRead() + cronHas(name, false) +
 		"cat > \"" + file + "\" <<'" + end + "'\n" + p.body + end + "\n" +
 		"chmod 700 \"" + file + "\"\n" +
-		"line=$(cat <<'LABMILL_CRON_END'\n" + p.line + "\nLABMILL_CRON_END\n)\n" +
-		"line=${line/'&& sbatch '/\"&& $sb \"}\n" +
-		recurringBackup() + cronEdit(name, "$line") +
+		"line=" + backend.Quote([]string{prefix}) + "\"$sb\"" + backend.Quote([]string{rest}) + "\n" +
+		cronEdit(name, "$line") +
 		"echo \"Set on login node $(hostname -f 2>/dev/null || hostname).\"\n"
 	return p, nil
 }
 
-// recurringBackup keeps the crontab as it was, in a file of its own per edit.
-func recurringBackup() string {
-	return "mkdir -p \"" + recurringDir + "\"\ncrontab -l > \"" + recurringDir + "/crontab.backup.$(date +%Y%m%d-%H%M%S)\" 2>/dev/null || true\n"
+// recurringRead reads the crontab into $cur once (no crontab is empty; any other failure stops the script before it
+// changes anything) and keeps a copy of it in a file of its own per edit.
+func recurringRead() string {
+	return "mkdir -p \"" + recurringDir + "\"\n" +
+		"cur=$(crontab -l 2>&1) || case \"$cur\" in *\"no crontab\"*) cur= ;; *) echo \"cannot read the crontab: $cur\" >&2; exit 5 ;; esac\n" +
+		"[ -z \"$cur\" ] || printf '%s\\n' \"$cur\" > \"" + recurringDir + "/crontab.backup.$(date +%Y%m%d-%H%M%S)\"\n"
 }
 
 // cronHas stops the script (exit 3) when the entry name is there and must not be (add), or is not there and must be
 // (remove).
 func cronHas(name string, want bool) string {
-	n := "$(crontab -l 2>/dev/null | grep -c -e ' " + recurringMarker + name + "$' || true)"
+	n := "$(printf '%s\n' \"$cur\" | grep -c -e ' " + recurringMarker + name + "$' || true)"
 	if want {
 		return "if [ \"" + n + "\" = 0 ]; then echo \"no recurring job named " + name + " in the crontab of $(hostname -f 2>/dev/null || hostname); it may be on another login node (use list)\" >&2; exit 3; fi\n"
 	}
@@ -233,7 +241,7 @@ func cronHas(name string, want bool) string {
 
 // cronEdit drops the entry named name from the crontab and adds line (a shell word such as "$line"; not when empty).
 func cronEdit(name, line string) string {
-	s := "{ crontab -l 2>/dev/null | grep -v -e ' " + recurringMarker + name + "$' || true\n"
+	s := "{ printf '%s\n' \"$cur\" | grep -v -e ' " + recurringMarker + name + "$' || true\n"
 	if line != "" {
 		s += "printf '%s\\n' \"" + line + "\"\n"
 	}

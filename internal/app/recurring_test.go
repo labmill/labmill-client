@@ -109,7 +109,7 @@ func TestRecurringScriptWithFakeCrontab(t *testing.T) {
 		t.Fatal(err)
 	}
 	tabFile := filepath.Join(home, "tab")
-	fake := "#!/bin/bash\nif [ \"$1\" = -l ]; then cat " + tabFile + " 2>/dev/null || exit 1; else d=$(cat); printf '%s\\n' \"$d\" > " + tabFile + "; fi\n"
+	fake := "#!/bin/bash\nif [ \"$1\" = -l ]; then cat " + tabFile + " 2>/dev/null || { echo \"no crontab for u\" >&2; exit 1; }; else d=$(cat); printf '%s\\n' \"$d\" > " + tabFile + "; fi\n"
 	for name, body := range map[string]string{"crontab": fake, "sbatch": "#!/bin/bash\n"} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
 			t.Fatal(err)
@@ -172,17 +172,33 @@ func TestRecurringScriptWithFakeCrontab(t *testing.T) {
 	if tab = run(map[string]any{"cluster": "hpcone", "action": "remove", "name": "nightly-report"}); tab != "5 5 * * * mine\n" {
 		t.Fatalf("after remove:\n%s", tab)
 	}
+	// A crontab that can't be read stops the script before anything is written; no crontab at all is fine.
+	if err := os.WriteFile(filepath.Join(bin, "crontab"), []byte("#!/bin/bash\necho boom >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if tab2, out, err := try(add); err == nil || tab2 != tab || !strings.Contains(out, "cannot read the crontab") {
+		t.Fatalf("unreadable crontab: %v %q", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "crontab"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tabFile, tabFile+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if tab = run(add); strings.Count(tab, "# labmill:nightly-report") != 1 {
+		t.Fatalf("no crontab before:\n%s", tab)
+	}
 }
 
 func TestRunsPerDayAndFrequent(t *testing.T) {
-	for s, want := range map[string]int{"30 2 * * 1": 1, "0 */6 * * *": 4, "*/5 * * * *": 288, "* * * * *": 1440, "0-59 * * * *": 1440, "0,30 8-17 * * *": 20, "@hourly": 24, "@daily": 1, "@reboot": 0, "x y * * *": 0} {
+	for s, want := range map[string]int{"30 2 * * 1": 1, "0 */6 * * *": 4, "*/5 * * * *": 288, "0/1 * * * *": 1440, "5/10 * * * *": 144, "* * * * *": 1440, "0-59 * * * *": 1440, "0,30 8-17 * * *": 20, "@hourly": 24, "@daily": 1, "@reboot": 0, "x y * * *": 0} {
 		if got := runsPerDay(s); got != want {
 			t.Errorf("%q: %d, want %d", s, got, want)
 		}
 	}
 	h := remoteHarness(t, &fakeRunner{})
 	id := recurringJob(t, h)
-	for s, frequent := range map[string]bool{"*/1 * * * *": true, "@reboot": true, "@hourly": false, "0 2 * * *": false} {
+	for s, frequent := range map[string]bool{"*/1 * * * *": true, "0/1 * * * *": true, "x y * * *": true, "@reboot": true, "@hourly": false, "0 2 * * *": false} {
 		p, err := h.tools["recurring_job"].Propose(mustJSON(map[string]any{"cluster": "hpcone", "action": "add", "job_id": id, "schedule": s}))
 		if err != nil || p.Paid != frequent {
 			t.Errorf("%q: paid %v, want %v (%v)", s, p.Paid, frequent, err)
