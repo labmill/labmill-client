@@ -12,6 +12,7 @@ func TestAutoApproverDecisionTable(t *testing.T) {
 	plain := Proposal{Tool: "upload_data", Summary: "Upload 2 files"}
 	editable := Proposal{Tool: "submit_job", Summary: "Submit", Details: "script", Editable: true}
 	secret := Proposal{Tool: "remote_command", Summary: "Run: cat ~/.ssh/id_ed25519", Secret: true}
+	paid := Proposal{Tool: "submit_job", Summary: "Submit. Cost: at most 12.00 USD", Paid: true}
 	for _, tc := range []struct {
 		name     string
 		on       func() bool
@@ -21,6 +22,7 @@ func TestAutoApproverDecisionTable(t *testing.T) {
 		{"on, plain", func() bool { return true }, plain, true},
 		{"on, editable", func() bool { return true }, editable, true},
 		{"on, secret read", func() bool { return true }, secret, false},
+		{"on, paid job", func() bool { return true }, paid, false},
 		{"off, plain", func() bool { return false }, plain, false},
 		{"off, editable", func() bool { return false }, editable, false},
 		{"off, secret read", func() bool { return false }, secret, false},

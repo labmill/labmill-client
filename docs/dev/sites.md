@@ -165,15 +165,20 @@ global_scratch:                # optional, Slurm only: shared scratch on the com
   path: /scratch/<group>       #   absolute, clean; <placeholder> = the user's own part
   purge_days: 90               #   0/omitted = unknown
 software_dir: /software/mygroup # optional, Slurm only: absolute clean folder for reusable environments (venv, conda, images); omitted = $HOME/.labmill/envs; not a purged scratch
+cost:                          # optional, Slurm only: the cluster charges for jobs (a paid cluster)
+  unit: USD                    #   what it charges in (USD, SU); 1 to 16 characters
+  per_core_hour: 0.05          #   rates per hour held; set at least one above 0
+  per_gpu_hour: 2
+  per_gb_hour: 0
 ```
 
 `site.ParseCluster` rejects unknown keys and checks the template like a
 `clusters.yaml` entry; `site.Load` then checks that cluster names are unique
 across the site and that `ssh_host` and `files_host` name hosts in
-`Site.yaml`. `preemptible`, `local_scratch`, `global_scratch` and
-`software_dir` (`rules.SlurmHints`, checked by `SlurmHints.Validate`;
+`Site.yaml`. `preemptible`, `local_scratch`, `global_scratch`, `software_dir` and
+`cost` (`rules.SlurmHints`, checked by `SlurmHints.Validate`;
 `software_dir` is where `draft_job`'s `environment` builds venvs, conda
-environments and SIF images) are only allowed on a Slurm cluster; unknown
+environments and SIF images) are only allowed on a Slurm cluster. A `cost` makes the job a paid job: `draft_job` adds the most it can cost (nodes x (cores x per_core_hour + GPUs x per_gpu_hour + GB x per_gb_hour) x time limit) to the placement plan and the approval summary, and the proposal has `Paid` set, so "Approve everything automatically" never approves it (`agent.AutoApprover`); without a time limit the cost is "not known" and the job still asks. Unknown
 facts are left out, never guessed. `Site.SlurmHintsFor(name)` returns them;
 `cluster_info` states them in plain words and `draft_job` applies them
 (`scratch`, `preemptible`; see architecture.md). A `Cluster.yaml` with only

@@ -74,3 +74,30 @@ func TestGlobalScratchCovers(t *testing.T) {
 		}
 	}
 }
+
+func TestCostValidate(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		cost Cost
+		ok   bool
+	}{
+		{"good", Cost{Unit: "USD", PerCoreHour: 0.04}, true},
+		{"gpu only", Cost{Unit: "SU", PerGPUHour: 3}, true},
+		{"no unit", Cost{PerCoreHour: 1}, false},
+		{"no rate", Cost{Unit: "USD"}, false},
+		{"negative", Cost{Unit: "USD", PerCoreHour: -1}, false},
+		{"huge", Cost{Unit: "USD", PerCoreHour: 1e9}, false},
+		{"bad unit", Cost{Unit: "US\nD", PerCoreHour: 1}, false},
+	} {
+		c := c
+		t.Run(c.name, func(t *testing.T) {
+			err := SlurmHints{Cost: &c.cost}.Validate()
+			if (err == nil) != c.ok {
+				t.Errorf("err = %v", err)
+			}
+		})
+	}
+	if (SlurmHints{Cost: &Cost{Unit: "USD", PerCoreHour: 1}}).Zero() {
+		t.Error("a profile with a cost is not zero")
+	}
+}

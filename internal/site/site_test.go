@@ -617,3 +617,16 @@ func TestListCheckedBrokenProfile(t *testing.T) {
 		t.Errorf("listFS = %d profiles", len(got))
 	}
 }
+
+func TestParseClusterCost(t *testing.T) {
+	cf, err := ParseCluster("paid", []byte("name: paid\ntype: slurm\nssh_host: login.example.edu\ncost:\n  unit: USD\n  per_core_hour: 0.05\n  per_gpu_hour: 2\n"))
+	if err != nil || cf.Slurm.Cost == nil || cf.Slurm.Cost.Unit != "USD" || cf.Slurm.Cost.PerGPUHour != 2 {
+		t.Fatalf("%+v, %v", cf.Slurm.Cost, err)
+	}
+	if _, err := ParseCluster("paid", []byte("name: paid\ntype: slurm\nssh_host: login.example.edu\ncost:\n  unit: USD\n")); err == nil {
+		t.Error("a cost without a rate was accepted")
+	}
+	if _, err := ParseCluster("paid", []byte("name: paid\ntype: pbs\nssh_host: login.example.edu\ncost:\n  unit: USD\n  per_core_hour: 1\n")); err == nil {
+		t.Error("a cost on a pbs cluster was accepted")
+	}
+}

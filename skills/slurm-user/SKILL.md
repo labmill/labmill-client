@@ -62,6 +62,10 @@ New job names, new file names and script comments stay in plain ASCII English.
   submits nothing. Slurm says either when and where the job would start, or
   what is wrong with the script (account, partition, time limit, memory). Fix
   the script, then run `sbatch job.sh`. If the check cannot run, submit anyway.
+- **Paid clusters:** if the site charges for jobs (your site skill or the
+  cluster's price list says so), always set a time limit, work out the most the
+  job can cost (nodes x (cores x core rate + GPUs x GPU rate) x hours), tell the
+  user, and submit only after they agree to that amount.
 - **Submit:** `sbatch job.sh`; watch with `squeue -u $USER`; afterwards
   `sacct -j <jobid>`; cancel with `scancel <jobid>`. Report the job ID and let
   it run in the background; check when asked instead of polling

@@ -40,6 +40,10 @@ type Proposal struct {
 	// secret file to Claude. "Approve everything automatically" never
 	// approves it: the user always decides (M43.2).
 	Secret bool
+	// Paid marks a proposal that spends money (a job on a paid cluster, with
+	// its cost estimate in the summary). "Approve everything automatically"
+	// never approves it: the user always decides.
+	Paid bool
 }
 
 // Decision is the user's answer to a Proposal.
@@ -73,7 +77,7 @@ const AutoApprovedNote = "(approved automatically by the user's setting; nobody 
 // AutoApprover wraps an Approver for "Approve everything automatically"
 // (M43.2): while On returns true, a Proposal is approved at once and
 // unedited, as if the user had clicked Approve, and Note is told which one.
-// Proposals marked Secret always go to Next (the user decides), and so does
+// Proposals marked Secret or Paid always go to Next (the user decides), and so does
 // everything while On is nil or false. On is read per proposal, so a change
 // applies at once. It is the one place that covers the GUI, the TUI and the
 // tests; Choosers and logins are separate interfaces and never pass here.
@@ -88,7 +92,7 @@ func (a *AutoApprover) Approve(ctx context.Context, p Proposal) (Decision, error
 	if err := ctx.Err(); err != nil {
 		return Decision{}, err
 	}
-	if !p.Secret && a.On != nil && a.On() {
+	if !p.Secret && !p.Paid && a.On != nil && a.On() {
 		if a.Note != nil {
 			a.Note(p)
 		}

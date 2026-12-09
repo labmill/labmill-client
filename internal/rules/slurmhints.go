@@ -6,6 +6,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // SlurmHints are a Slurm cluster's placement facts (Cluster.yaml
@@ -24,6 +25,9 @@ type SlurmHints struct {
 	// conda environments, container images; M67.1): absolute and clean. "" means
 	// $HOME/.labmill/envs. It should not be a purged scratch.
 	SoftwareDir string `yaml:"software_dir"`
+	// Cost is what the site charges for a job (a paid cluster, such as a cloud
+	// one); nil means the profile names no charge.
+	Cost *Cost `yaml:"cost"`
 }
 
 // Preemptible is a cluster's preemptible resource.
@@ -62,9 +66,30 @@ type GlobalScratch struct {
 	PurgeDays int `yaml:"purge_days"`
 }
 
+// Cost is a paid cluster's price list, per hour of the resource held. Unit is
+// what the site charges in ("USD", "SU"). A rate of 0 means the resource is free.
+type Cost struct {
+	Unit        string  `yaml:"unit"`
+	PerCoreHour float64 `yaml:"per_core_hour"`
+	PerGPUHour  float64 `yaml:"per_gpu_hour"`
+	PerGBHour   float64 `yaml:"per_gb_hour"`
+}
+
+var costUnitRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9 ._$-]{0,15}$`)
+
+const maxRate = 1e6
+
+// Max is the most a job can cost: nodes of cores, gpus per node and memGB per
+// node (a 0 counts as 1 node or 1 core), held for the whole time limit.
+func (c Cost) Max(nodes, cores, gpus, memGB int, limit time.Duration) float64 {
+	nodes, cores = max(nodes, 1), max(cores, 1)
+	perHour := float64(cores)*c.PerCoreHour + float64(gpus)*c.PerGPUHour + float64(memGB)*c.PerGBHour
+	return float64(nodes) * perHour * limit.Hours()
+}
+
 // Zero reports whether the profile says nothing.
 func (h SlurmHints) Zero() bool {
-	return h.Preemptible == nil && h.LocalScratch == nil && h.GlobalScratch == nil && h.SoftwareDir == ""
+	return h.Preemptible == nil && h.LocalScratch == nil && h.GlobalScratch == nil && h.SoftwareDir == "" && h.Cost == nil
 }
 
 var (
@@ -106,6 +131,22 @@ func (h SlurmHints) Validate() error {
 		}
 		if l.SizeGB < 0 {
 			errs = append(errs, errors.New("local_scratch.size_gb must not be negative"))
+		}
+	}
+	if c := h.Cost; c != nil {
+		if !costUnitRe.MatchString(c.Unit) {
+			errs = append(errs, fmt.Errorf("cost.unit %q must be 1 to 16 characters, starting with a letter (USD, SU)", c.Unit))
+		}
+		for _, r := range []struct {
+			key string
+			val float64
+		}{{"per_core_hour", c.PerCoreHour}, {"per_gpu_hour", c.PerGPUHour}, {"per_gb_hour", c.PerGBHour}} {
+			if !(r.val >= 0 && r.val <= maxRate) {
+				errs = append(errs, fmt.Errorf("cost.%s must be between 0 and %g", r.key, maxRate))
+			}
+		}
+		if c.PerCoreHour == 0 && c.PerGPUHour == 0 && c.PerGBHour == 0 {
+			errs = append(errs, errors.New("cost: set at least one rate above 0"))
 		}
 	}
 	if d := h.SoftwareDir; d != "" && (!softwarePathRe.MatchString(d) || d == "/" || path.Clean(d) != d || strings.Contains(d, "..")) {

@@ -257,6 +257,7 @@ type clusterFile struct {
 	LocalScratch   *rules.LocalScratch  `yaml:"local_scratch"`
 	GlobalScratch  *rules.GlobalScratch `yaml:"global_scratch"`
 	SoftwareDir    string               `yaml:"software_dir"`
+	Cost           *rules.Cost          `yaml:"cost"`
 	ForbiddenTerms []string             `yaml:"forbidden_terms"`
 	Order          int                  `yaml:"order"`
 }
@@ -447,7 +448,7 @@ func onlyDocument(dec *yaml.Decoder) error {
 // template; otherwise name and type are required and the entry must pass
 // the same validation as a clusters.yaml entry; forbidden_terms are checked
 // as in Parse. preemptible, local_scratch,
-// global_scratch and software_dir (M61, M67.1; rules.SlurmHints, validated by SlurmHints.Validate) are
+// global_scratch, software_dir and cost (M61, M67.1; rules.SlurmHints, validated by SlurmHints.Validate) are
 // only for a Slurm template and become Slurm. Host references (ssh_host, files_host) are checked by
 // Load against Site.yaml's hosts, not here.
 func ParseCluster(dir string, data []byte) (ClusterFolder, error) {
@@ -473,10 +474,10 @@ func ParseCluster(dir string, data []byte) (ClusterFolder, error) {
 		}
 		cf.Template = &c
 	}
-	cf.Slurm = SlurmHints{Preemptible: f.Preemptible, LocalScratch: f.LocalScratch, GlobalScratch: f.GlobalScratch, SoftwareDir: f.SoftwareDir}
+	cf.Slurm = SlurmHints{Preemptible: f.Preemptible, LocalScratch: f.LocalScratch, GlobalScratch: f.GlobalScratch, SoftwareDir: f.SoftwareDir, Cost: f.Cost}
 	if !cf.Slurm.Zero() {
 		if cf.Template == nil || cf.Template.Type != config.TypeSlurm {
-			bad("preemptible, local_scratch, global_scratch and software_dir are only for a slurm cluster")
+			bad("preemptible, local_scratch, global_scratch, software_dir and cost are only for a slurm cluster")
 		} else if err := cf.Slurm.Validate(); err != nil {
 			bad("%v", err)
 		}

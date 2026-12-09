@@ -969,6 +969,9 @@ func (t *toolset) draftJob() agent.Tool {
 			}
 			defaultsNote := resolvedDefaults(ctx, be, spec, plan.info)
 			plan.Estimate = estimateStart(ctx, be, script)
+			if cost := t.env.Site.SlurmFor(c.Name).Cost; cost != nil {
+				plan.Paid, plan.Cost = true, costLine(*cost, spec)
+			}
 			specJSON, err := json.Marshal(spec)
 			if err != nil {
 				return "", fmt.Errorf("I couldn't save the job settings: %w", err)
@@ -1694,6 +1697,9 @@ func (t *toolset) submitJob() agent.Tool {
 				return agent.Proposal{}, err
 			}
 			p := submitProposal(j, files, t.jobWorkDir(context.Background(), j.ID), t.planReview(context.Background(), j.ID))
+			if pl, ok := t.jobPlan(context.Background(), j.ID); ok {
+				p.Paid = pl.Paid // a paid job is never approved automatically
+			}
 			if pf := t.preflight(context.Background(), j); pf != "" {
 				p.Summary += preflightMark + pf // read-only; M64.2
 			}

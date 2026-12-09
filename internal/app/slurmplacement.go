@@ -58,6 +58,10 @@ type placementPlan struct {
 	// Estimate is the scheduler's expected start (sbatch --test-only); ""
 	// when it could not be estimated.
 	Estimate string `json:"estimate,omitempty"`
+	// Paid is true on a cluster whose profile names a cost; Cost is the sentence
+	// for the review (the most the job can cost, or why that is not known).
+	Paid bool   `json:"paid,omitempty"`
+	Cost string `json:"cost,omitempty"`
 	// info is the cluster info planSlurm read, kept so draft_job asks the cluster once.
 	info *backend.ClusterInfo
 }
@@ -105,10 +109,37 @@ func (p placementPlan) lines() []string {
 	} else {
 		lines = append(lines, "Estimated start: not available.")
 	}
+	if p.Paid {
+		lines = append(lines, p.Cost)
+	}
 	for i, l := range lines {
 		lines[i] = sanitize(strings.TrimSpace(l))
 	}
 	return lines
+}
+
+// costLine is the review sentence about the cost of spec on a paid cluster. The
+// amount is an upper bound: every resource held for the whole time limit.
+func costLine(c rules.Cost, spec backend.JobSpec) string {
+	const tail = " This cluster charges for jobs: nothing is submitted until you approve this cost."
+	if spec.Time <= 0 {
+		return "Cost: not known, the job has no time limit (set one to get an estimate)." + tail
+	}
+	max := c.Max(spec.Nodes, spec.CPUs, spec.GPUs, spec.MemoryGB, spec.Time)
+	return fmt.Sprintf("Cost: at most %.2f %s (%s at the site's rates, held for the whole time limit of %s; a job that ends sooner costs less).", max, c.Unit, describeResources(spec), spec.Time) + tail
+}
+
+// describeResources names what a job holds, for costLine.
+func describeResources(s backend.JobSpec) string {
+	nodes := max(s.Nodes, 1)
+	parts := []string{plural(nodes, "node", "nodes"), plural(max(s.CPUs, 1), "core", "cores") + " each"}
+	if s.GPUs > 0 {
+		parts = append(parts, plural(s.GPUs, "GPU", "GPUs")+" each")
+	}
+	if s.MemoryGB > 0 {
+		parts = append(parts, fmt.Sprintf("%d GB memory each", s.MemoryGB))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // answer is the plan, one sentence group per line, for draft_job's answer.
@@ -405,6 +436,9 @@ func slurmPlacementNote(h rules.SlurmHints) string {
 	}
 	if h.SoftwareDir != "" {
 		fmt.Fprintf(&b, "- Software folder: %s. draft_job environment (venv, conda, apptainer) builds reusable environments there, once per requirements hash; they are never cleaned up.\n", h.SoftwareDir)
+	}
+	if c := h.Cost; c != nil {
+		fmt.Fprintf(&b, "- This cluster charges for jobs (%s per core hour %g, per GPU hour %g, per GB memory hour %g). draft_job shows the most a job can cost; always give a time limit so it can. A paid job is never approved automatically.\n", c.Unit, c.PerCoreHour, c.PerGPUHour, c.PerGBHour)
 	}
 	b.WriteString("- Order: node-local scratch for a single-node job, else the shared scratch, else the job's own folder. Ask for the smallest node that fits (cores, memory, GPU type).\n")
 	return b.String()
