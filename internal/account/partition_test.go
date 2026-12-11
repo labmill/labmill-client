@@ -41,6 +41,9 @@ func TestReportResultsStayed(t *testing.T) {
 		if got := string(in.Used); !strings.Contains(got, `"results_stayed":{"bytes":6000,"files":3}`) {
 			t.Errorf("private=%v used = %s", private, got)
 		}
+		if !in.ResultsStayed {
+			t.Errorf("private=%v: flag not set", private)
+		}
 	}
 	in, _ := BuildReport(store.Job{State: store.StateCompleted, RemoteID: "10"}, ev("9"), "ref")
 	if strings.Contains(string(in.Used), "results_stayed") {

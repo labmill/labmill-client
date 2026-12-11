@@ -78,3 +78,56 @@ func TestUploadSendsSchedulerFacts(t *testing.T) {
 		t.Errorf("old facts used: %+v", rep)
 	}
 }
+
+// A job whose results stayed on the cluster sends the top-level boolean
+// results_stayed and keeps the counts in used. Other jobs send no flag.
+func TestUploadSendsResultsStayedFlag(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeAPI{}
+	srv := httptest.NewServer(f.handler(t))
+	defer srv.Close()
+	s := newStore(t)
+	p := link(t, srv.URL, time.Now().Add(-time.Hour))
+	stayed := addJob(t, s, store.StateCompleted, "")
+	plain := addJob(t, s, store.StateCompleted, "")
+	for _, id := range []int64{stayed, plain} {
+		j, err := s.Job(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.UpdateJob(ctx, id, func(j *store.Job) error {
+			j.Facts = store.Facts{RemoteID: j.RemoteID}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if id == stayed {
+			text := `{"remote_id":"` + j.RemoteID + `","files":3,"bytes":6000}`
+			if err := s.AddEvent(ctx, id, EventResultsStayed, text); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	u := &Uploader{Store: s, LinkPath: p, Institution: func(string) string { return "Example University" }}
+	if n, err := u.Pass(ctx); err != nil || n != 2 {
+		t.Fatalf("pass: %d %v", n, err)
+	}
+	var withFlag, without int
+	for _, body := range f.jobs {
+		var got map[string]any
+		json.Unmarshal([]byte(body), &got)
+		if got["results_stayed"] == true {
+			withFlag++
+			if used, _ := got["used"].(map[string]any); used["results_stayed"] == nil {
+				t.Errorf("used lost the counts: %s", body)
+			}
+		} else if _, ok := got["results_stayed"]; ok {
+			t.Errorf("flag is not true: %s", body)
+		} else {
+			without++
+		}
+	}
+	if withFlag != 1 || without != 1 {
+		t.Errorf("with flag %d, without %d: %v", withFlag, without, f.jobs)
+	}
+}

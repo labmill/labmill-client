@@ -41,7 +41,8 @@ type JobIn struct {
 	Script          string          `json:"script,omitempty"`
 	StdoutLines     []string        `json:"stdout_lines,omitempty"`
 	StderrLines     []string        `json:"stderr_lines,omitempty"`
-	Resubmissions   int             `json:"resubmissions,omitempty"` // automatic resubmissions of this job
+	Resubmissions   int             `json:"resubmissions,omitempty"`  // automatic resubmissions of this job
+	ResultsStayed   bool            `json:"results_stayed,omitempty"` // the results were left on the cluster
 
 	// System names a cluster the account does not know (hpc_system_id empty): the server then creates a reported system.
 	System *SystemIn `json:"system,omitempty"`
@@ -175,6 +176,7 @@ func BuildReport(j store.Job, evs []store.Event, ref string) (JobIn, bool) {
 	}
 	if r, ok := resultsStayed(j, evs); ok {
 		in.Used = withResultsStayed(in.Used, r)
+		in.ResultsStayed = true
 	}
 	at := func(t time.Time) *time.Time {
 		if t.IsZero() {
